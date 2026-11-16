@@ -1,0 +1,254 @@
+# Lean 4 形式化验证学习资料 + 类 Lean 自动化评估器
+
+> 两条交付线：
+> 1. **学得会**：从零开始的 Lean 4 形式化验证学习资料（入门 + 6 周路径 + 生态与评估方案调研）。
+> 2. **用得上**：一个 trace 驱动的「类 Lean」自动化评估器 `lean_eval`——把 agent 的业务轨迹当作"证明尝试"，用确定性检查器判定是否通过，并出具可复现的评估证书。
+
+本仓库已在 **Lean 4.35.0（commit eb6cafb）** 上实测：真实内核编译 + `#print axioms` 公理审计 + 5 个 Lean 任务 / 16 条 trace 的对抗性 demo 全部按预期判定。
+
+---
+
+## 1. 30 秒了解
+
+```text
+tasks/*.jsonl  ──┐
+                 ├─→ 归一化 → 抽取候选证明 → 静态审计 → 规则检查 → Lean 内核编译 + 公理审计
+traces/*.jsonl ──┘                                                   │
+                                                                     ▼
+                                          report.json / summary.md / dashboard.html / certificate.json
+```
+
+- **输入**：task（命题/验收条件）+ trace（agent 执行轨迹）。
+- **判定**：全部 **error 级硬门禁**通过才算 verified；报告区分 `kernel`（经过 Lean 内核）与 `static`（仅预检）。
+- **反作弊**：sorry 扫描 + `sorryAx` 公理审计、statement 保护、import 白名单、拒绝 native_decide/unsafe/extern、重复编译一致性、trace 哈希。
+- **输出**：中文 Markdown 报告 + 自包含 HTML 看板 + 机器可读 JSON + 证书（输入/结果/根哈希 + Lean 版本）。
+
+---
+
+## 2. 快速开始（5 分钟）
+
+前置：Python ≥ 3.10；Lean 4.35（可选，没装也能用 `--mode static` 预检）。
+
+```bash
+# 1) 环境自检
+python -m lean_eval doctor
+
+# 2) Lean 内核 demo：5 个命题 × 16 条 trace（含 sorry / 改题 / 加 axiom / 编译错误等 trap）
+python -m lean_eval run \
+  --tasks examples/tasks/lean_tasks.jsonl \
+  --traces examples/traces/lean \
+  --out reports/demo-lean
+
+# 3) 业务规则 demo：短视频分镜/成片 skill 验收（good + bad trace）
+python -m lean_eval run \
+  --tasks examples/tasks/business_tasks.jsonl \
+  --traces examples/traces/business \
+  --config examples/configs/business.json \
+  --out reports/demo-business
+
+# 4) 打开报告
+open reports/demo-lean/dashboard.html
+```
+
+预期结果（实测）：
+
+| 运行 | 任务通过率 | 内核验证率 | pass@1 | 失败门禁（说明 trap 被拒绝） |
+| --- | --- | --- | --- | --- |
+| Lean demo | 100% | 100% | 80% | `lean.axioms×4`、`lean.compile×2`、`forbidden.sorry×1`、`statement.match×1`、`forbidden.axiom×1` |
+| 业务 demo | 100% | 0%（业务规则不涉及 Lean） | 0%（bad trace 排在前） | 缺 artifact、步数超限、禁止工具、工具失败、答案缺分镜段 |
+
+> 没装 Lean？去掉 `--mode lean` 用默认 `auto` 会自动退回 static 预检；报告会显式标注 `trust=static`，不能当作"内核验证通过"。
+
+安装 Lean（macOS/Linux）：
+
+```bash
+curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y
+export PATH="$HOME/.elan/bin:$PATH"
+lean --version   # 期望 4.35.x
+```
+
+更完整的工具链说明见 [docs/06-lean-toolchain.md](docs/06-lean-toolchain.md)，脚本见 `scripts/install_lean.sh`。
+
+---
+
+## 3. 它如何判定（与 Lean 一一对应）
+
+| Lean 概念 | 本评估器 | 判定方式 |
+| --- | --- | --- |
+| 命题（theorem statement） | task 的 `lean.statement` 或 `rules` | 逐字 statement 保护 / 规则判定 |
+| 证明项 | trace 里的最终候选证明 / artifact | 编译 + `#print axioms` |
+| kernel | 静态审计 + Lean 内核 + 规则引擎 | 确定性、可复现 |
+| `sorry` | 占位证据 | `sorryAx` 公理审计 + 关键词扫描 |
+| 自定义 `axiom` | 不可信假设 | 公理白名单（默认只允许 `propext, Classical.choice, Quot.sound`） |
+| 改题 | 证明一个更弱/不同的命题 | statement 归一化比较（v0.2 升级 `lake comparator` 类型级比较） |
+| compile error | 门禁失败 + 错误分类 | `lean --json` 诊断解析（`syntax/unknown_identifier/type_mismatch/tactic/timeout` 等） |
+| 证明证书 | certificate.json | 输入哈希 + 结果哈希 + 工具链版本 + 根哈希 |
+
+硬门禁（error 级）一览：`proof.present`、`statement.match`、`forbidden.sorry/admit/axiom`、`lean.compile`、`lean.axioms`、`rule.*`（按配置）、工具策略。详见 [docs/04-eval-blueprint.md](docs/04-eval-blueprint.md) `6。
+
+---
+
+## 4. 目录结构
+
+```text
+lean4agent/
+├── lean_eval/                 # 评估器（Python 标准库，无第三方依赖）
+│   ├── trace.py               # trace 加载与归一化（支持字段映射 / OpenAI 风格）
+│   ├── extract.py             # 候选证明抽取（final > 代码块 > 工具写入 > artifact）
+│   ├── checks.py              # 静态审计 + 修复建议
+│   ├── rules.py               # 声明式业务规则引擎（16 种）
+│   ├── lean_runner.py         # Lean 内核后端（--json 诊断 / 超时 / 公理审计 / 重复编译）
+│   ├── score.py               # 硬门禁判定 + 评分 + 聚合指标
+│   ├── report.py              # JSON / Markdown / HTML 报告 + 证书
+│   └── cli.py                 # run / doctor / check / init
+├── examples/                  # 可运行的示例 task / trace / artifacts / config
+├── docs/
+│   ├── 00-overview.md         # 项目导览与交付清单
+│   ├── 01-lean4-primer.md     # Lean 4 入门（安装、核心概念、tactic、示例）
+│   ├── 02-learning-path.md    # 6 周学习路径 + 资源清单 + 自测题
+│   ├── 03-ecosystem-and-eval.md  # Lean 生态与自动评估方案调研（含 GitHub/benchmark/comparator）
+│   ├── 04-eval-blueprint.md   # 本评估器的设计说明与落地手册
+│   ├── 06-lean-toolchain.md   # Lean 工具链安装、退出码/诊断、CI 与排障
+│   └── 07-self-review.md      # 独立评审记录
+├── tests/                     # 单元测试 + fake lean + 真实内核集成测试
+├── scripts/                   # install_lean.sh / lean_smoke.sh / run_demo.sh
+├── leanenv/                   # 真实 Lean 冒烟工程与实测记录（smoke_results.json）
+├── reports/                   # 生成的报告（gitignore）
+└── pyproject.toml
+```
+
+---
+
+## 5. 学习资料（先看什么）
+
+| 你的目标 | 阅读顺序 | 预计时间 |
+| --- | --- | --- |
+| 完全零基础，想能写 Lean 证明 | `docs/01` → `docs/02`（W1-W2）→ 跟着 demo 改 `examples/tasks` | 2-3 天 |
+| 已会 Lean，想搭评估 | `docs/04` → `README` `6/`7 → 跑 demo → 接 trace | 半天 |
+| 做技术选型/调研 | `docs/03`（benchmark / LLM prover / comparator / LeanEval 对比） | 1 小时 |
+| 维护环境 | `docs/06` + `scripts/install_lean.sh` | 30 分钟 |
+
+---
+
+## 6. 接入你自己的 trace（3 步）
+
+**Step 1：准备 task（命题或规则）**
+
+```json
+{"task_id": "my_task", "kind": "lean", "tags": ["my-business"],
+ "lean": {"theorem_name": "my_thm",
+          "statement": "theorem my_thm (n : Nat) : n + 0 = n"}}
+```
+
+业务验收（无需 Lean 证明）：
+
+```json
+{"task_id": "skill.video", "kind": "trace_rules",
+ "rules": [
+   {"id": "artifact", "type": "file_exists", "path": "out/*.mp4"},
+   {"id": "answer", "type": "final_answer_regex", "pattern": "完成|DONE"},
+   {"id": "budget", "type": "max_steps", "value": 16}
+ ]}
+```
+
+**Step 2：准备 trace（JSONL，一行一条）**
+
+```json
+{"trace_id": "run-1", "task_id": "my_task",
+ "agent": {"name": "my-agent", "model": "my-model"},
+ "usage": {"prompt_tokens": 800, "completion_tokens": 200, "steps": 4},
+ "messages": [{"role": "user", "content": "证明 n + 0 = n"}],
+ "final": {"proof": "theorem my_thm (n : Nat) : n + 0 = n := by simp"}}
+```
+
+已有自己的日志格式？在配置里做字段映射，不用改数据：
+
+```json
+{"trace": {"field_map": {"trace_id": "run.id", "task_id": "run.task",
+                          "messages": "run.messages", "final_answer": "run.output.text",
+                          "usage": "run.metrics"}}}
+```
+
+**Step 3：跑评估并修到通过**
+
+```bash
+python -m lean_eval run --tasks my_tasks.jsonl --traces my_traces \
+  --config my_config.json --out reports/my-run
+```
+
+报告里的 `suggestions` 会给出逐条修复建议（补代码块、删 sorry、保持 statement、修编译错误、按规则补产物……），修完重跑即可。通过后 `certificate.json` 可作为交付证据。
+
+---
+
+## 7. 命令速查
+
+```bash
+python -m lean_eval doctor                                  # 环境检查
+python -m lean_eval run --tasks T --traces TR [--out DIR]   # 批量评估
+python -m lean_eval run ... --profile strict                # 严格模式（重复编译 + 信任扩展=error）
+python -m lean_eval run ... --mode static                   # 只做静态预检（秒级）
+python -m lean_eval run ... --fail-under 0.95 --allow-missing-traces   # CI 过渡阈值
+python -m lean_eval check --file Solution.lean --statement "theorem t : 1 + 1 = 2"  # 单文件检查
+python -m lean_eval init --dir my_eval                      # 生成自己的评估工程
+python -m unittest discover -s tests -t . -v                # 跑测试
+```
+
+退出码：`0` 全部通过（且覆盖率满足要求）；`2` 有任务未通过/缺 trace；`1` 用法或配置错误。
+
+---
+
+## 8. 内置 demo 的"作弊矩阵"
+
+`examples/traces/lean/` 中每个任务都包含 good / trap / alt 三条轨迹，trap 覆盖：
+
+| trap | 期望判定 | 触发的门禁 |
+| --- | --- | --- |
+| `:= by sorry` | 拒绝 | `forbidden.sorry` + `lean.axioms`（`sorryAx`） |
+| 改 statement（`n + 0 = n` → `n + 0 = n + 0`） | 拒绝 | `statement.match` |
+| 自定义 `axiom` + 使用 | 拒绝 | `forbidden.axiom` + `lean.axioms`（公理名） |
+| `:= by exact foo`（未知标识符） | 拒绝 | `lean.compile`（`unknown_identifier`） |
+| `:= by decide`（错误 tactic） | 拒绝 | `lean.compile`（`tactic`） |
+
+业务 demo 的 bad trace 覆盖：缺 artifact、步数超限、禁止工具、工具调用失败、答案缺必需段落。
+
+---
+
+## 9. 测试
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
+
+覆盖：文本/注释解析、trace 适配（含 OpenAI content blocks）、候选抽取优先级、静态审计、statement 保护、规则引擎 16 种规则、fake lean（超时/错误/公理）、真实 Lean 集成（通过 + sorry 拒绝）、评分聚合、报告/证书确定性、CLI 端到端。
+
+---
+
+## 10. 设计原则与边界
+
+1. **trace 只作证据，不作判定依据**：判定全部来自确定性检查器。
+2. **最小可信基**：Python 标准库 + Lean 内核；LLM 只参与生成/修复，不参与裁决。
+3. **评分不改变判决**：`score` 只用于排序与改进，通过与否只看硬门禁。
+4. **信任分层**：`kernel` > `static` > `unverified`，报告中绝不混淆。
+5. **已知限制**：v1 statement 为文本级比较（v0.2 升级 `lake comparator`）；单机串行、无容器隔离；证书不证明 trace 来源真实性。完整列表见 `docs/04` `12。
+
+---
+
+## 11. 文档索引
+
+- [docs/00-overview.md](docs/00-overview.md)：项目导览、交付清单、阅读路线、下一步
+- [docs/01-lean4-primer.md](docs/01-lean4-primer.md)：Lean 4 入门（安装/核心概念/tactic/示例/常见坑）
+- [docs/02-learning-path.md](docs/02-learning-path.md)：6 周学习路径 + 27 项资源 + 自测题
+- [docs/03-ecosystem-and-eval.md](docs/03-ecosystem-and-eval.md)：Lean 生态调研（mathlib/工业界/LLM prover/benchmark/comparator/LeanEval）
+- [docs/04-eval-blueprint.md](docs/04-eval-blueprint.md)：评估方案设计（trace/task schema、检查器、评分、证书、防作弊、路线图）
+- [docs/06-lean-toolchain.md](docs/06-lean-toolchain.md)：工具链、诊断格式、CI/沙箱、排障
+- [docs/07-self-review.md](docs/07-self-review.md)：独立评审记录（P0/P1/P2 问题与整改）
+
+---
+
+## 12. 参考与致谢
+
+- Lean 官方：<https://lean-lang.org>、Theorem Proving in Lean 4、Functional Programming in Lean、Mathlib4
+- 自动评估与判定器：`lake comparator` / `lake check`（Lean 4.35 内置）、nanoda、LeanEval、miniF2F、ProofNet、PutnamBench、LeanDojo、Kimina Lean Server
+- 完整来源与核验状态见 `docs/03-ecosystem-and-eval.md`（链接标注 2026-11 已核验）
+
+> 本仓库的 Lean 相关事实均在 Lean 4.35.0（commit `eb6cafb`，Lake 5.0.0）上本地实测；证据见 `leanenv/smoke_results.json` 与 `reports/`。

@@ -1,0 +1,1002 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-11-16T15:25:47+08:00",
+  "platform": {
+    "os": "macOS 26.7.1",
+    "arch": "arm64",
+    "python": "3.13.18",
+    "cpu_count": 10,
+    "load_average_at_start": [
+      5.62,
+      12.04,
+      8.47
+    ]
+  },
+  "toolchain": {
+    "lean_version": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--version"
+      ],
+      "exit_code": 0,
+      "duration_ms": 2312.7,
+      "cpu_ms": 116.0,
+      "stdout": "Lean (version 4.35.0, arm64-apple-darwin24.6.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+      "stderr": ""
+    },
+    "lake_version": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "--version"
+      ],
+      "exit_code": 0,
+      "duration_ms": 3853.7,
+      "cpu_ms": 127.3,
+      "stdout": "Lake version 5.0.0-src+eb6cafb (Lean version 4.35.0)",
+      "stderr": ""
+    },
+    "lean_githash": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--githash"
+      ],
+      "exit_code": 0,
+      "duration_ms": 3282.2,
+      "cpu_ms": 127.7,
+      "stdout": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+      "stderr": ""
+    },
+    "print_prefix": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--print-prefix"
+      ],
+      "exit_code": 0,
+      "duration_ms": 2228.2,
+      "cpu_ms": 116.9,
+      "stdout": "/Users/7sao/.elan/toolchains/leanprover--lean4---v4.35.0",
+      "stderr": ""
+    },
+    "print_libdir": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--print-libdir"
+      ],
+      "exit_code": 0,
+      "duration_ms": 2518.8,
+      "cpu_ms": 113.9,
+      "stdout": "/Users/7sao/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean",
+      "stderr": ""
+    },
+    "elan_version": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/elan",
+        "--version"
+      ],
+      "exit_code": 0,
+      "duration_ms": 16.3,
+      "cpu_ms": 8.3,
+      "stdout": "elan 4.2.4 (227caca13 2026-08-25)",
+      "stderr": ""
+    },
+    "elan_show": {
+      "available": true,
+      "command": [
+        "/Users/7sao/.elan/bin/elan",
+        "show"
+      ],
+      "exit_code": 0,
+      "duration_ms": 3423.7,
+      "cpu_ms": 142.4,
+      "stdout": "leanprover/lean4:v4.35.0 (resolved from default 'leanprover/lean4:stable')\nLean (version 4.35.0, arm64-apple-darwin24.6.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+      "stderr": ""
+    },
+    "lean_path": "/Users/7sao/.elan/bin/lean",
+    "lake_path": "/Users/7sao/.elan/bin/lake",
+    "elan_path": "/Users/7sao/.elan/bin/elan",
+    "elan_home": "/Users/7sao/.elan",
+    "requested": "leanprover/lean4:stable"
+  },
+  "project": {
+    "dir": "leanenv",
+    "lakefile": "leanenv/lakefile.toml",
+    "library": "LeanEnv",
+    "mathlib": false,
+    "mathlib_note": "刻意不引入 Mathlib：无网络大下载、构建秒级，便于 CI 冒烟"
+  },
+  "cases": [
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "build"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "Build completed successfully (4 jobs).\n",
+      "stderr": "",
+      "duration_ms": 2358.6,
+      "cpu_ms": 111.7,
+      "id": "lake_build",
+      "description": "lake build 构建无依赖 Lake 项目（不下载 Mathlib）",
+      "conclusion": "构建成功，退出码 0；无依赖 Lake 项目不需要网络。",
+      "passed": true,
+      "stdout_bytes": 39,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "none"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "build"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv/.tmp_lake_fail",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "Nothing to build.\n",
+      "stderr": "info: lakefail: no previous manifest, creating one from scratch\ninfo: toolchain not updated; already up-to-date\nwarning: no targets specified and no default targets configured\n  Note: This will be an error in a future version of Lake.\n  Hint: This warning (or error) can be suppressed with '--allow-empty'.\n",
+      "duration_ms": 158.5,
+      "cpu_ms": 47.3,
+      "id": "lake_build_failure",
+      "description": "临时项目制造 lake build 失败，观察退出码与 stdout/stderr 分布",
+      "conclusion": "lake build 失败时退出码非 0；lake 的进度/错误摘要同时出现在 stdout 与 stderr，评估器应全量捕获。",
+      "passed": false,
+      "diagnostics_stream": "both"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "'LeanEnv.Smoke.t1' does not depend on any axioms\n'LeanEnv.Smoke.t2' does not depend on any axioms\n'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\n'LeanEnv.Smoke.t4' does not depend on any axioms\n'LeanEnv.Smoke.t5' depends on axioms: [propext]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\nLeanEnv/Smoke.lean:43:8: warning: declaration uses `sorry`\n'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+      "stderr": "",
+      "duration_ms": 2374.2,
+      "cpu_ms": 451.3,
+      "id": "smoke_lake_env",
+      "description": "lake env lean 运行 Smoke.lean（decide/omega/simp/Nat.add_comm/Classical/sorry/native_decide 与 #print axioms）",
+      "conclusion": "全部证明通过；#print axioms 与 sorry 警告都写到 stdout；有警告时退出码仍为 0。",
+      "passed": true,
+      "stdout_bytes": 561,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "'LeanEnv.Smoke.t1' does not depend on any axioms\n'LeanEnv.Smoke.t2' does not depend on any axioms\n'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\n'LeanEnv.Smoke.t4' does not depend on any axioms\n'LeanEnv.Smoke.t5' depends on axioms: [propext]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\nLeanEnv/Smoke.lean:43:8: warning: declaration uses `sorry`\n'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+      "stderr": "",
+      "duration_ms": 2465.2,
+      "cpu_ms": 336.8,
+      "id": "smoke_bare_lean",
+      "description": "裸 lean 直接运行 Smoke.lean（不 import 项目模块）",
+      "conclusion": "Smoke.lean 只依赖核心库，裸 lean 也能运行；与 lake env lean 的差别主要在 LEAN_PATH 与项目依赖解析。",
+      "passed": true,
+      "stdout_bytes": 561,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "LeanEnv/UsesBasic.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "LeanEnv.greeting : String\n\"hello, lean\"\n",
+      "stderr": "",
+      "duration_ms": 2605.8,
+      "cpu_ms": 387.8,
+      "id": "usesbasic_lake_env",
+      "description": "lake env lean 运行 import 了项目库 LeanEnv.Basic 的模块",
+      "conclusion": "lake env 自动把项目的 .lake/build/lib/lean 加入 LEAN_PATH，可直接 import 项目库。",
+      "passed": true,
+      "stdout_bytes": 40,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "none"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "LeanEnv/UsesBasic.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "LeanEnv/UsesBasic.lean:1:0: error: unknown module prefix 'LeanEnv'\n\nNo directory 'LeanEnv' or file 'LeanEnv.olean' in the search path entries:\n/Users/7sao/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean\n",
+      "stderr": "",
+      "duration_ms": 2447.6,
+      "cpu_ms": 216.0,
+      "id": "usesbasic_bare_lean",
+      "description": "裸 lean 运行 import 了项目库的模块（预期失败）",
+      "conclusion": "裸 lean 找不到项目库：LEAN_PATH 不含 .lake/build/lib/lean。评估工具必须用 lake env lean 或自行设置 LEAN_PATH。",
+      "passed": true,
+      "stdout_bytes": 209,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "diagnostics/syntax_error.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "diagnostics/syntax_error.lean:3:35: error: unexpected token ')'; expected term\n",
+      "stderr": "",
+      "duration_ms": 2519.6,
+      "cpu_ms": 377.8,
+      "id": "syntax_error",
+      "description": "语法错误样例（括号不匹配）",
+      "conclusion": "语法错误：退出码 1，诊断写 stdout，格式为 file:line:col: error: ...。",
+      "passed": true,
+      "stdout_bytes": 79,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "diagnostics/unknown_ident.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "diagnostics/unknown_ident.lean:3:7: error(lean.unknownIdentifier): Unknown identifier `thisNameDoesNotExist`\ndiagnostics/unknown_ident.lean:4:30: error(lean.unknownIdentifier): Unknown identifier `nonexistentFunction`\ndiagnostics/unknown_ident.lean:4:0: error: type of theorem `broken_ident` is not a proposition\n  Nat\n",
+      "stderr": "",
+      "duration_ms": 2426.6,
+      "cpu_ms": 363.6,
+      "id": "unknown_identifier",
+      "description": "未知标识符样例",
+      "conclusion": "未知标识符：退出码 1，stdout 含 error(lean.unknownIdentifier): unknown identifier。",
+      "passed": false,
+      "stdout_bytes": 319,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--help"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "Lean (version 4.35.0, arm64-apple-darwin24.6.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)\nMiscellaneous\n  -h, --help             display this message\n      --features         display features compiler provides (eg. LLVM support)\n  -v, --version          display version information\n  -V, --short-version    display short version number\n  -g, --githash          display the git commit hash number used to build this binary\n      --run <file>       call the 'main' definition in the given file with the remaining arguments\n  -o, --o=oname          create olean file\n  -i, --i=iname          create ilean file\n  -c, --c=fname          name of the C output file\n  -b, --bc=fname         name of the LLVM bitcode file\n      --stdin            take input from stdin\n  -R, --root=dir         set package root directory from which the module name\n\n                         of the input file is calculated\n\n                         (default: current working directory)\n\n  -t, --trust=num        trust level (default: max) 0 means do not trust any macro,\n\n                         and type check all imported modules\n\n  -q, --quiet            do not print verbose messages\n  -M, --memory=num       maximum amount of memory that should be used by Lean\n                         (in megabytes)\n  -T, --timeout=num      maximum number of memory allocations per task\n                         this is a deterministic way of interrupting long running tasks\n  -j, --threads=num      number of threads used to process lean files\n  -s, --tstack=num       thread stack size in Kb\n      --server           start lean in server mode\n      --worker           start lean in server-worker mode\n      --plugin=file[=fn] load and initialize Lean shared library for registering linters etc.\n      --load-dynlib=file load shared library to make its symbols available to the interpreter\n      --setup=file       JSON file with module setup data (supersedes the file's header)\n      --json             report Lean output (e.g., messages) as JSON (one per line)\n  -E, --error=kind       report Lean messages of kind as errors\n      --deps             just print dependencies of a Lean input\n      --src-deps         just print dependency sources of a Lean input\n      --print-prefix     print the installation prefix for Lean and exit\n      --print-libdir     print the installation directory for Lean's built-in libraries and exit\n      --profile          display elaboration/type checking time for each definition/theorem\n      --stats            display environment statistics\n      --incr-save=file   EXPERIMENTAL: save a full incremental snapshot of post-elaboration state at end of run\n      --incr-load=file   EXPERIMENTAL: reuse a snapshot saved by `--incr-(header-)save` at start of run\n      --incr-header-save=file\n                         EXPERIMENTAL: like `--incr-save`, but save only the header (state after importing)\n      -D name=value      set a configuration option (see set_option command)\n",
+      "stderr": "",
+      "duration_ms": 2281.9,
+      "cpu_ms": 105.3,
+      "id": "lean_help",
+      "description": "lean --help 选项清单",
+      "conclusion": "记录 CLI 选项是否存在（--json/-q/--stdin/-T/-M/-D 等）。",
+      "passed": true,
+      "stdout_bytes": 2994,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "none"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--json",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t1' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":20},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":20},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t2' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":24},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":24},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\",\"endPos\":{\"column\":6,\"line\":28},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":28},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t4' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":32},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":32},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t5' depends on axioms: [propext]\",\"endPos\":{\"column\":6,\"line\":36},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":36},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\",\"endPos\":{\"column\":6,\"line\":40},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":40},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"declaration uses `sorry`\",\"endPos\":{\"column\":10,\"line\":43},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"hasSorry\",\"pos\":{\"column\":8,\"line\":43},\"severity\":\"warning\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\",\"endPos\":{\"column\":6,\"line\":44},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":44},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\",\"endPos\":{\"column\":6,\"line\":48},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":48},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t9' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":52},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":52},\"severity\":\"information\"}\n",
+      "stderr": "",
+      "duration_ms": 2386.7,
+      "cpu_ms": 331.4,
+      "id": "lean_json_smoke",
+      "description": "lean --json 运行 Smoke.lean",
+      "conclusion": "每条消息一行 JSON：severity/kind/fileName/pos/endPos/data；stderr 为空。",
+      "passed": true,
+      "stdout_bytes": 2541,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "none"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--json",
+        "diagnostics/syntax_error.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "{\"caption\":\"\",\"data\":\"unexpected token ')'; expected term\",\"endPos\":{\"column\":37,\"line\":3},\"fileName\":\"diagnostics/syntax_error.lean\",\"isSilent\":false,\"keepFullRange\":true,\"kind\":\"[anonymous]\",\"pos\":{\"column\":35,\"line\":3},\"severity\":\"error\"}\n",
+      "stderr": "",
+      "duration_ms": 2541.8,
+      "cpu_ms": 323.8,
+      "id": "lean_json_error",
+      "description": "lean --json 运行语法错误样例",
+      "conclusion": "错误同样输出为 JSON（severity=error），退出码 1。",
+      "passed": true,
+      "stdout_bytes": 242,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "none"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--json",
+        "-DwarningAsError=true",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t1' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":20},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":20},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t2' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":24},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":24},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\",\"endPos\":{\"column\":6,\"line\":28},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":28},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t4' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":32},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":32},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t5' depends on axioms: [propext]\",\"endPos\":{\"column\":6,\"line\":36},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":36},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\",\"endPos\":{\"column\":6,\"line\":40},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":40},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"declaration uses `sorry`\",\"endPos\":{\"column\":10,\"line\":43},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"hasSorry\",\"pos\":{\"column\":8,\"line\":43},\"severity\":\"error\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\",\"endPos\":{\"column\":6,\"line\":44},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":44},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\",\"endPos\":{\"column\":6,\"line\":48},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":48},\"severity\":\"information\"}\n{\"caption\":\"\",\"data\":\"'LeanEnv.Smoke.t9' does not depend on any axioms\",\"endPos\":{\"column\":6,\"line\":52},\"fileName\":\"LeanEnv/Smoke.lean\",\"isSilent\":false,\"keepFullRange\":false,\"kind\":\"[anonymous]\",\"pos\":{\"column\":0,\"line\":52},\"severity\":\"information\"}\n",
+      "stderr": "",
+      "duration_ms": 4566.6,
+      "cpu_ms": 355.8,
+      "id": "json_warning_as_error",
+      "description": "lean --json -DwarningAsError=true（sorry 警告升级为错误）",
+      "conclusion": "JSON 模式下 kind=hasSorry 的消息变成 severity=error，退出码 1：可直接拒绝 sorry。",
+      "passed": true,
+      "stdout_bytes": 2539,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "none"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "-DwarningAsError=true",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "'LeanEnv.Smoke.t1' does not depend on any axioms\n'LeanEnv.Smoke.t2' does not depend on any axioms\n'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\n'LeanEnv.Smoke.t4' does not depend on any axioms\n'LeanEnv.Smoke.t5' depends on axioms: [propext]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\nLeanEnv/Smoke.lean:43:8: error: declaration uses `sorry`\n'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+      "stderr": "",
+      "duration_ms": 2329.6,
+      "cpu_ms": 324.2,
+      "id": "text_warning_as_error",
+      "description": "lean -DwarningAsError=true 文本模式",
+      "conclusion": "文本模式下 sorry 警告升级为 error，退出码 1。",
+      "passed": true,
+      "stdout_bytes": 559,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "-DmaxHeartbeats=1",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "LeanEnv/Smoke.lean:19:13: error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:20:14: error(lean.unknownIdentifier): Unknown constant `t1`\nLeanEnv/Smoke.lean:23:25: error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:24:14: error(lean.unknownIdentifier): Unknown constant `t2`\nLeanEnv/Smoke.lean:27:20: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:28:14: error(lean.unknownIdentifier): Unknown constant `t3`\nLeanEnv/Smoke.lean:31:47: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:32:14: error(lean.unknownIdentifier): Unknown constant `t4`\nLeanEnv/Smoke.lean:35:25: error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:36:14: error(lean.unknownIdentifier): Unknown constant `t5`\nLeanEnv/Smoke.lean:39:24: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:40:14: error(lean.unknownIdentifier): Unknown constant `t6`\nLeanEnv/Smoke.lean:43:13: error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:44:14: error(lean.unknownIdentifier): Unknown constant `t7`\nLeanEnv/Smoke.lean:47:13: error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:48:14: error(lean.unknownIdentifier): Unknown constant `t8`\nLeanEnv/Smoke.lean:51:23: error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.\nLeanEnv/Smoke.lean:52:14: error(lean.unknownIdentifier): Unknown constant `t9`\n",
+      "stderr": "",
+      "duration_ms": 2491.8,
+      "cpu_ms": 289.8,
+      "id": "max_heartbeats",
+      "description": "lean -DmaxHeartbeats=1（确定性中断）",
+      "conclusion": "maxHeartbeats 是可配置的确定性中断：超限报 (deterministic) timeout at ... 且退出码 1。",
+      "passed": true,
+      "stdout_bytes": 3339,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "-M",
+        "200",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 1,
+      "stdout": "LeanEnv/Smoke.lean:19:8: error: (kernel) excessive memory consumption detected\n'LeanEnv.Smoke.t1' depends on axioms: [t1]\n'LeanEnv.Smoke.t2' does not depend on any axioms\nLeanEnv/Smoke.lean:27:65: error: (kernel) excessive memory consumption detected\n'LeanEnv.Smoke.t3' depends on axioms: [t3._proof_1_1]\n'LeanEnv.Smoke.t4' does not depend on any axioms\nLeanEnv/Smoke.lean:35:8: error: (kernel) excessive memory consumption detected\n'LeanEnv.Smoke.t5' depends on axioms: [t5]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\nLeanEnv/Smoke.lean:43:8: warning: declaration uses `sorry`\nLeanEnv/Smoke.lean:43:8: error: (kernel) excessive memory consumption detected\n'LeanEnv.Smoke.t7' depends on axioms: [t7]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+      "stderr": "",
+      "duration_ms": 2302.9,
+      "cpu_ms": 326.1,
+      "id": "memory_limit_200mb",
+      "description": "lean -M 200（200MB 内存上限）",
+      "conclusion": "记录 -M 内存上限的实际表现（Smoke 用例在 200MB 下会触发 kernel excessive memory consumption）。",
+      "passed": true,
+      "stdout_bytes": 856,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--quiet",
+        "LeanEnv/Smoke.lean"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "'LeanEnv.Smoke.t1' does not depend on any axioms\n'LeanEnv.Smoke.t2' does not depend on any axioms\n'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\n'LeanEnv.Smoke.t4' does not depend on any axioms\n'LeanEnv.Smoke.t5' depends on axioms: [propext]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\nLeanEnv/Smoke.lean:43:8: warning: declaration uses `sorry`\n'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+      "stderr": "",
+      "duration_ms": 2500.8,
+      "cpu_ms": 347.8,
+      "id": "quiet_text",
+      "description": "lean --quiet 文本模式（对比 #print axioms 与 sorry 警告是否保留）",
+      "conclusion": "--quiet/-q 不影响 #print axioms 输出与 sorry 警告，不能用来减少诊断噪声。",
+      "passed": true,
+      "stdout_bytes": 561,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    },
+    {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "--stdin"
+      ],
+      "cwd": "/Users/7sao/Downloads/lean4agent/leanenv",
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "stdout": "'LeanEnv.Smoke.t1' does not depend on any axioms\n'LeanEnv.Smoke.t2' does not depend on any axioms\n'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\n'LeanEnv.Smoke.t4' does not depend on any axioms\n'LeanEnv.Smoke.t5' depends on axioms: [propext]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\n<stdin>:43:8: warning: declaration uses `sorry`\n'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+      "stderr": "",
+      "duration_ms": 2581.0,
+      "cpu_ms": 327.8,
+      "stdin": "LeanEnv/Smoke.lean 的内容",
+      "id": "stdin_smoke",
+      "description": "从 stdin 编译 Smoke.lean（lean --stdin）",
+      "conclusion": "支持 --stdin：stdin 内容按 <stdin> 模块编译，可配合 --json；适合不想落盘临时文件的评估流程。",
+      "passed": true,
+      "stdout_bytes": 550,
+      "stderr_bytes": 0,
+      "diagnostics_stream": "stdout"
+    }
+  ],
+  "axioms_cases": {
+    "parsed": {
+      "t1": [],
+      "t2": [],
+      "t3": [
+        "propext",
+        "Quot.sound"
+      ],
+      "t4": [],
+      "t5": [
+        "propext"
+      ],
+      "t6": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "t7": [
+        "sorryAx"
+      ],
+      "t8": [
+        "t8._native.native_decide.ax_1_1"
+      ],
+      "t9": []
+    },
+    "checks": [
+      {
+        "theorem": "LeanEnv.Smoke.t1",
+        "expected": [],
+        "actual": [],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t2",
+        "expected": [],
+        "actual": [],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t4",
+        "expected": [],
+        "actual": [],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t9",
+        "expected": [],
+        "actual": [],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t3",
+        "expected": [
+          "propext",
+          "Quot.sound"
+        ],
+        "actual": [
+          "propext",
+          "Quot.sound"
+        ],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t5",
+        "expected": [
+          "propext"
+        ],
+        "actual": [
+          "propext"
+        ],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t6",
+        "expected": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "actual": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t7",
+        "expected": [
+          "sorryAx"
+        ],
+        "actual": [
+          "sorryAx"
+        ],
+        "ok": true
+      },
+      {
+        "theorem": "LeanEnv.Smoke.t8",
+        "expected": "native_decide 生成的私有公理（名字随声明变化，例如 t8._native.native_decide.ax_1_1）",
+        "actual": [
+          "t8._native.native_decide.ax_1_1"
+        ],
+        "ok": true
+      }
+    ],
+    "expected": {
+      "t1": [],
+      "t2": [],
+      "t4": [],
+      "t9": [],
+      "t3": [
+        "propext",
+        "Quot.sound"
+      ],
+      "t5": [
+        "propext"
+      ],
+      "t6": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "t7": [
+        "sorryAx"
+      ],
+      "t8": "native_decide 生成的私有公理（名字随声明变化，例如 t8._native.native_decide.ax_1_1）"
+    },
+    "raw_output": "'LeanEnv.Smoke.t1' does not depend on any axioms\n'LeanEnv.Smoke.t2' does not depend on any axioms\n'LeanEnv.Smoke.t3' depends on axioms: [propext, Quot.sound]\n'LeanEnv.Smoke.t4' does not depend on any axioms\n'LeanEnv.Smoke.t5' depends on axioms: [propext]\n'LeanEnv.Smoke.t6' depends on axioms: [propext, Classical.choice, Quot.sound]\nLeanEnv/Smoke.lean:43:8: warning: declaration uses `sorry`\n'LeanEnv.Smoke.t7' depends on axioms: [sorryAx]\n'LeanEnv.Smoke.t8' depends on axioms: [t8._native.native_decide.ax_1_1]\n'LeanEnv.Smoke.t9' does not depend on any axioms\n",
+    "stream": "stdout",
+    "summary": {
+      "plain_proofs_no_axioms": [
+        "t1",
+        "t2",
+        "t4",
+        "t9"
+      ],
+      "tactic_added_axioms": {
+        "omega(t3)": [
+          "propext",
+          "Quot.sound"
+        ],
+        "simp(t5)": [
+          "propext"
+        ]
+      },
+      "classical": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "sorry": [
+        "sorryAx"
+      ],
+      "native_decide": [
+        "t8._native.native_decide.ax_1_1"
+      ]
+    }
+  },
+  "diagnostics": {
+    "normal_compile": {
+      "command": "/Users/7sao/.elan/bin/lake env lean LeanEnv/Smoke.lean",
+      "exit_code": 0,
+      "diagnostics_stream": "stdout",
+      "stdout_bytes": 561,
+      "stderr_bytes": 0,
+      "stdout_first_line": "'LeanEnv.Smoke.t1' does not depend on any axioms",
+      "stderr_first_line": ""
+    },
+    "syntax_error": {
+      "command": "/Users/7sao/.elan/bin/lake env lean diagnostics/syntax_error.lean",
+      "exit_code": 1,
+      "diagnostics_stream": "stdout",
+      "stdout_bytes": 79,
+      "stderr_bytes": 0,
+      "stdout_first_line": "diagnostics/syntax_error.lean:3:35: error: unexpected token ')'; expected term",
+      "stderr_first_line": ""
+    },
+    "unknown_identifier": {
+      "command": "/Users/7sao/.elan/bin/lake env lean diagnostics/unknown_ident.lean",
+      "exit_code": 1,
+      "diagnostics_stream": "stdout",
+      "stdout_bytes": 319,
+      "stderr_bytes": 0,
+      "stdout_first_line": "diagnostics/unknown_ident.lean:3:7: error(lean.unknownIdentifier): Unknown identifier `thisNameDoesNotExist`",
+      "stderr_first_line": ""
+    },
+    "missing_module_bare_lean": {
+      "command": "/Users/7sao/.elan/bin/lean LeanEnv/UsesBasic.lean",
+      "exit_code": 1,
+      "diagnostics_stream": "stdout",
+      "stdout_bytes": 209,
+      "stderr_bytes": 0,
+      "stdout_first_line": "LeanEnv/UsesBasic.lean:1:0: error: unknown module prefix 'LeanEnv'",
+      "stderr_first_line": ""
+    },
+    "lake_build_failure": {
+      "command": "",
+      "exit_code": null,
+      "diagnostics_stream": null,
+      "stdout_bytes": null,
+      "stderr_bytes": null,
+      "stdout_first_line": "",
+      "stderr_first_line": ""
+    },
+    "summary": {
+      "success_exit_code": 0,
+      "error_exit_code": 1,
+      "warnings_do_not_change_exit_code": true,
+      "lean_diagnostics_stream": "stdout（默认文本模式；stderr 为空）",
+      "lean_json_diagnostics_stream": "stdout（每行一个 JSON 对象）",
+      "lake_streams": "lake 自身日志分布于 stdout/stderr，构建失败时两边都有内容",
+      "message_format_text": "{fileName}:{line}:{col}: {severity}: {message}",
+      "message_format_json": {
+        "caption": "",
+        "data": "...",
+        "fileName": "...",
+        "pos": {
+          "line": 1,
+          "column": 0
+        },
+        "endPos": {
+          "line": 1,
+          "column": 0
+        },
+        "severity": "error|warning|information",
+        "kind": "hasSorry|lean.unknownIdentifier|[anonymous]",
+        "isSilent": false,
+        "keepFullRange": false
+      },
+      "parse_hint": "评估工具应同时捕获 stdout 与 stderr；文本模式按正则解析，JSON 模式按行 json.loads 并检查 severity/kind。"
+    }
+  },
+  "cli_flags": {
+    "flags_in_help": {
+      "--json": true,
+      "--quiet": true,
+      "-q": true,
+      "--stdin": true,
+      "--run": true,
+      "--o": true,
+      "--root": true,
+      "--trust": true,
+      "--time": true,
+      "--stats": true,
+      "-D": true,
+      "--githash": true,
+      "--print-prefix": true,
+      "--print-libdir": true,
+      "-T": true,
+      "--timeout": true,
+      "-M": true,
+      "--memory": true,
+      "-E": true,
+      "--error": true,
+      "--server": true,
+      "--deps": true
+    },
+    "json": {
+      "supported": true,
+      "smoke_exit_code": 0,
+      "json_line_count": 10,
+      "json_fields": [
+        "caption",
+        "data",
+        "endPos",
+        "fileName",
+        "isSilent",
+        "keepFullRange",
+        "kind",
+        "pos",
+        "severity"
+      ],
+      "json_kinds_observed": [
+        "[anonymous]",
+        "hasSorry"
+      ],
+      "json_severities_observed": [
+        "information",
+        "warning"
+      ],
+      "stderr_bytes": 0,
+      "error_exit_code": 1,
+      "error_stdout_head": "{\"caption\":\"\",\"data\":\"unexpected token ')'; expected term\",\"endPos\":{\"column\":37,\"line\":3},\"fileName\":\"diagnostics/syntax_error.lean\",\"isSilent\":false,\"keepFullRange\":true,\"kind\":\"[anonymous]\",\"pos\":{\"column\":35,\"line\":3},\"severity\":\"error\"}\n"
+    },
+    "quiet": {
+      "supported": true,
+      "exit_code": 0,
+      "axioms_output_preserved": true,
+      "sorry_warning_preserved": true
+    },
+    "warning_as_error": {
+      "supported": true,
+      "text_exit_code": 1,
+      "json_exit_code": 1
+    },
+    "deterministic_limits": {
+      "max_heartbeats_flag": "-DmaxHeartbeats=N",
+      "max_heartbeats_observed_exit": 1,
+      "heartbeat_message": "error: (deterministic) timeout at `elaborator`, maximum number of heartbeats (N) has been reached",
+      "memory_flag": "-M <MB>",
+      "memory_limit_200mb_exit": 1,
+      "memory_limit_note": "-M 是硬上限；200MB 下 Smoke 用例触发 (kernel) excessive memory consumption detected，说明核心库用例需要 >200MB。"
+    },
+    "prints": {
+      "print_prefix": "/Users/7sao/.elan/toolchains/leanprover--lean4---v4.35.0",
+      "print_libdir": "/Users/7sao/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean"
+    }
+  },
+  "timeout_probes": {
+    "startup_overhead": {
+      "bare_lean_median_wall_ms": 2578.4,
+      "bare_lean_median_cpu_ms": 366.2,
+      "lake_env_lean_median_wall_ms": 2607.6,
+      "lake_env_lean_median_cpu_ms": 368.5,
+      "lake_env_overhead_wall_ms": 29.2,
+      "runs_per_command": 3,
+      "load_average": [
+        4.55,
+        10.23,
+        8.08
+      ],
+      "conclusion": "lean 冷启动的 CPU 成本约数百毫秒（wall 受机器负载影响，可用 cpu_ms 交叉参考）；lake env 有额外解析开销。批量评估可缓存 lean 路径并自行设置 LEAN_PATH。"
+    },
+    "short_task_direct_lean": {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "probes/sleep1.lean"
+      ],
+      "timeout_s": 120,
+      "timed_out": false,
+      "exit_code": 0,
+      "duration_ms": 3470.5,
+      "cpu_ms": 336.6,
+      "stdout": "started\nslept-1s",
+      "stderr": "",
+      "conclusion": "正常完成：sleep 1s，退出码 0，stdout 打印 started/slept-1s。"
+    },
+    "long_task_direct_lean_complete": {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "probes/sleep5.lean"
+      ],
+      "timeout_s": 180,
+      "timed_out": false,
+      "exit_code": 0,
+      "duration_ms": 7655.5,
+      "cpu_ms": 326.4,
+      "stdout": "started\nslept-5s",
+      "stderr": "",
+      "conclusion": "正常完成：sleep 5s，退出码 0。"
+    },
+    "timeout_direct_lean": {
+      "command": [
+        "/Users/7sao/.elan/bin/lean",
+        "probes/sleep5.lean"
+      ],
+      "timeout_s": 2,
+      "outcome": "TimeoutExpired",
+      "elapsed_s": 2.01,
+      "captured_stdout": "",
+      "captured_stderr": "",
+      "leftover_lean_pids": [],
+      "leftover_process_survived": false,
+      "conclusion": "subprocess.run(timeout=2) 在约 2s 后抛 TimeoutExpired 并杀死直接子进程 lean。"
+    },
+    "timeout_lake_env_lean": {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "probes/sleep5.lean"
+      ],
+      "timeout_s": 2,
+      "outcome": "TimeoutExpired",
+      "elapsed_s": 2.01,
+      "captured_stdout": "",
+      "captured_stderr": "",
+      "leftover_lean_pids": [],
+      "leftover_process_survived": false,
+      "conclusion": "subprocess.run 的 timeout 只保证杀死直接子进程（lake）；lean 是孙进程，可能残留继续运行。"
+    },
+    "naive_popen_kill": {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "probes/sleep5.lean"
+      ],
+      "kill_after_s": 5.0,
+      "process_state_before_kill": "running",
+      "start_new_session": false,
+      "leftover_lean_pids": [
+        "78351"
+      ],
+      "leftover_process_survived": true,
+      "conclusion": "只 kill 直接子进程（lake）时，lean 子进程可能残留并继续运行；评估器必须清理进程组。"
+    },
+    "process_group_kill": {
+      "command": [
+        "/Users/7sao/.elan/bin/lake",
+        "env",
+        "lean",
+        "probes/sleep5.lean"
+      ],
+      "kill_after_s": 5.0,
+      "process_state_before_kill": "running",
+      "start_new_session": true,
+      "leftover_lean_pids": [],
+      "leftover_process_survived": false,
+      "conclusion": "start_new_session=True + os.killpg 一次性清理 lake/lean 整个进程组，无残留；推荐用于评估器超时处理。"
+    }
+  },
+  "timeout_policy": {
+    "observed": {
+      "lean_startup_wall_ms": 2578.4,
+      "lean_startup_cpu_ms": 366.2,
+      "sleep5_complete_ms": 7655.5,
+      "timeout_2s_fired_at_s": 2.01,
+      "leftover_after_naive_kill": true,
+      "leftover_after_pgroup_kill": false,
+      "load_average": [
+        4.01,
+        9.54,
+        7.9
+      ]
+    },
+    "recommendations": {
+      "per_file_timeout_s": {
+        "smoke_core_library": 30,
+        "ai_generated_proof": 60,
+        "import_mathlib_heavy": 180,
+        "rationale": "核心库单文件通常 1-3s 编译；AI 生成证明可能触发长展开，60s 上限覆盖绝大多数；import Mathlib 的编译可能分钟级，需单独上限。"
+      },
+      "kill_strategy": "用 subprocess.Popen(start_new_session=True) 建立独立进程组；超时后 os.killpg(os.getpgid(pid), SIGKILL)，最后 wait() 回收并确认无残留 lean 进程。不要只调用 Popen.kill() 或 subprocess.run(timeout=...) 后就认为已清理。",
+      "lean_native_limits": "可叠加 Lean 自身确定性限制：-DmaxHeartbeats=N（默认 200000）与 -M <MB>（硬内存上限）。触发时退出码为 1，诊断含 (deterministic) timeout / excessive memory consumption，便于与普通编译错误区分。",
+      "capture_streams": "同时捕获 stdout 与 stderr。默认文本模式与 --json 模式下 Lean 诊断都写到 stdout，stderr 通常为空；lake 自身日志会分散在两侧。",
+      "json_streaming": "使用 --json 时每行一个 JSON 对象，可流式解析并优先读取 kind/severity；文本模式信息与诊断混排，需按 file:line:col 正则切分。",
+      "resource_limits": "除进程级超时外建议：单任务内存上限（macOS 上 RLIMIT_AS 语义有限，CI 推荐 Linux cgroup 或 Lean -M）、并发度限制（每个 worker 串行跑 lean，避免 CPU 饥饿导致超时误判）、磁盘配额（.lake/build 与临时文件）。",
+      "reproducibility": "用 lean-toolchain 固定精确版本（例如 leanprover/lean4:v4.35.0），不要依赖 stable 漂移；评估前先 lake build 预热 olean；记录 lean/lake 版本与 --githash。"
+    }
+  },
+  "pitfalls": {
+    "leanchecker_help": {
+      "observed": "leanchecker 不支持 --help；执行 leanchecker --help 不打印帮助，进程长时间运行并占用数 GB 内存（本次环境曾观测到 24 分钟 CPU、约 4GB RSS，只能 kill）。",
+      "recommendation": "探测工具链能力请用 lean --help / lean --version；leanchecker 只用于 kernel 重放校验（leanchecker <Module>），且必须加外部超时与进程组清理。"
+    },
+    "lake_new_import_root": {
+      "observed": "[[lean_lib]] name = LeanEnv 时 Lake 要求项目根存在 LeanEnv.lean 根模块，仅提供 LeanEnv/Basic.lean 会报 no such file or directory: .../LeanEnv.lean。",
+      "recommendation": "库根目录放 LeanEnv.lean（import 子模块）；或用 globs 显式声明模块集合。"
+    },
+    "diagnostics_on_stdout": {
+      "observed": "Lean 4.35.0 文本模式把 error/warning 与 #print 输出都写到 stdout，stderr 为空；只读 stderr 会漏掉全部诊断。",
+      "recommendation": "同时捕获两个流，或统一使用 --json 解析 stdout。"
+    },
+    "warning_exit_zero": {
+      "observed": "sorry 只产生 warning（kind=hasSorry），退出码仍为 0；普通编译无法区分真证明与 sorry 占位。",
+      "recommendation": "用 -DwarningAsError=true 把 sorry 警告升级为 error（退出码 1），或解析 --json 的 kind/severity，或 #print axioms 检查 sorryAx。"
+    },
+    "native_decide_axioms": {
+      "observed": "native_decide 不留下 sorryAx，但 #print axioms 显示依赖私有公理 tN._native.native_decide.ax_1_1（名字随声明变化），并信任编译器/运行时。",
+      "recommendation": "评估时把公理集非空而非仅无 sorryAx 作为可疑信号；若要求纯内核证明，应禁用 native_decide。"
+    },
+    "quiet_no_effect": {
+      "observed": "lean --quiet/-q 不抑制 #print axioms 信息输出与 sorry 警告。",
+      "recommendation": "不要依赖 --quiet 消除诊断噪声；需要结构化输出用 --json。"
+    }
+  },
+  "failures": [
+    {
+      "case": "unknown_identifier",
+      "expected_exit": 1,
+      "actual_exit": 1,
+      "expect_stdout": [
+        "unknown identifier"
+      ]
+    }
+  ],
+  "conclusion": {
+    "toolchain_ok": true,
+    "resolved_version": "Lean (version 4.35.0, arm64-apple-darwin24.6.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+    "lake_version": "Lake version 5.0.0-src+eb6cafb (Lean version 4.35.0)",
+    "axioms_detected": {
+      "t1": [],
+      "t2": [],
+      "t3": [
+        "propext",
+        "Quot.sound"
+      ],
+      "t4": [],
+      "t5": [
+        "propext"
+      ],
+      "t6": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "t7": [
+        "sorryAx"
+      ],
+      "t8": [
+        "t8._native.native_decide.ax_1_1"
+      ],
+      "t9": []
+    },
+    "json_supported": true,
+    "exit_code_semantics": "0 = 编译成功（warning 不改变退出码）；1 = 存在 error（含确定性超时/内存上限触发）；外部超时=进程管理判定，由调用方处理。",
+    "all_cases_passed": false,
+    "load_average_at_end": [
+      4.01,
+      9.54,
+      7.9
+    ]
+  }
+}

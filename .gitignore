@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+reports/
+leanenv/.lake/
+leanenv/install.log
+.DS_Store

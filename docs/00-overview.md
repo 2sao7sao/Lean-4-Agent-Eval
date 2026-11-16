@@ -1,0 +1,132 @@
+# 项目导览：从学习 Lean 到搭建「类 Lean」评估
+
+本仓库为同一个目标的两种产出：
+
+1. **学习资料**：Lean 4 形式化验证从入门到生态调研（docs/01-03）；
+2. **评估器**：trace 驱动的「类 Lean」自动化评估工具（`lean_eval/` + examples + 报告/证书）。
+
+本文回答三个问题：仓库里有什么、我该按什么顺序读、下一步怎么把它接到公司业务上。
+
+---
+
+## 1. 交付清单
+
+| 交付物 | 路径 | 状态 |
+| --- | --- | --- |
+| Lean 4 入门（面向工程师） | `docs/01-lean4-primer.md`（401 行） | ✅ 完成，文中 13 个 Lean 代码块已实测编译 |
+| 6 周学习路径 + 资源清单 | `docs/02-learning-path.md`（320 行） | ✅ 完成，32 个外链核验（2026-11） |
+| Lean 生态与自动评估调研 | `docs/03-ecosystem-and-eval.md`（382 行） | ✅ 完成，含 GitHub/benchmark/comparator/LeanEval |
+| 评估方案设计 | `docs/04-eval-blueprint.md` | ✅ 完成（trace/task schema、门禁、评分、证书、防作弊、路线图） |
+| Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
+| 评估器实现 | `lean_eval/`（11 个模块，无第三方依赖） | ✅ 完成（静态 + Lean 内核 + 规则 + 报告 + 证书） |
+| 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace） | ✅ 完成 |
+| 测试 | `tests/`（48 个用例，含 fake lean 与真实内核集成） | ✅ 全部通过 |
+| 独立评审 | `docs/07-self-review.md` | ✅ 完成（对抗性 review） |
+| 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
+
+---
+
+## 2. 已验证的关键事实
+
+- 本机工具链：**Lean 4.35.0**（commit `eb6cafb`，2026-10-12 发布）、**Lake 5.0.0**、elan；macOS arm64。
+- `lean --json` 可用：诊断逐行 JSON（`severity/data/pos/kind`），**输出走 stdout**；有 error 退出码 1，仅 warning（如 sorry）退出码 0。
+- `#print axioms` 实测：正常证明无公理或 `[propext, Classical.choice, Quot.sound]`；`sorry` → `[sorryAx]`；自定义 axiom → 列出名字；`native_decide` → 生成公理（名字随版本变）。
+- `lake comparator` / `lake check` 已内置（4.35.0），可做 statement 一致性 + 公理白名单 + 内核验证；macOS 需 `--inadvisably-no-sandbox` 仅本地开发（详见 `docs/03` `3.2/3.3）。
+- demo 实测：Lean demo 5 任务/16 trace → 通过率 100%、内核验证 100%、pass@1 80%；trap（sorry/改题/加 axiom/编译错误/错误 tactic）全部被拒绝；业务 demo 2 任务/4 trace → bad trace 的缺 artifact/步数超限/禁止工具/工具失败/答案缺段全部被规则拒绝。
+
+---
+
+## 3. 按角色阅读
+
+### 3.1 工程师：想学会 Lean / 看懂评估原理
+
+1. `docs/01`（2-3 小时）：安装 → 命题即类型 → tactic → 8 个示例 → sorry/公理审计。
+2. `docs/02` 第 1-3 周（约 1 周业余）：函数式编程 → 命题证明 → 归纳法。
+3. 跑 `examples/tasks/lean_tasks.jsonl` 的 5 个任务，对照 `docs/04` `5` 看检查器如何判定。
+4. 用 `python -m lean_eval check --file your.lean` 检查自己的证明。
+
+### 3.2 平台/评估：想快速搭业务评估
+
+1. `docs/04`（1 小时）：先看 `0` TL;DR 和 `9` 快速通过工作流。
+2. 跑 README 的两个 demo，打开 `reports/demo-lean/dashboard.html`。
+3. 用 `python -m lean_eval init --dir my_eval` 生成模板，替换成自己的 task/trace。
+4. 接 trace：`docs/04` `3.2`（字段映射）、`3.4`（三步接入）。
+5. 接入 CI：`docs/04` `7`（退出码 + fail-under）。
+
+### 3.3 调研/选型：想知道 Lean 生态与业界方案
+
+1. `docs/03` TL;DR（10 分钟）。
+2. `docs/03` `2`（LLM prover 生态）、`3`（benchmark + harness + comparator 实测）、`4`（trace 评估范式）。
+3. `docs/03` `5` 的 10 条可执行启示与 `docs/04` `11` 的对比表。
+
+### 3.4 维护环境：想复现/排障
+
+1. `docs/06`（安装、PATH、退出码、诊断格式、超时、CI/沙箱、排障）。
+2. `scripts/install_lean.sh`、`scripts/lean_smoke.sh`、`scripts/run_demo.sh`。
+3. 证据：`leanenv/smoke_results.json`。
+
+---
+
+## 4. 评估器与 Lean 的对应关系（一句话版）
+
+- **task** = 命题：Lean 任务用 `lean.statement` 锁死；业务任务用可判定规则表达。
+- **trace** = 证明尝试轨迹：消息、工具调用、最终产物。
+- **检查器** = kernel：静态审计 + 真实 Lean 编译 + `#print axioms` 公理审计 + 规则引擎。
+- **报告/证书** = 证明项：`verified` + 信任级别 + 证据哈希 + 工具链版本，可复现。
+
+详见 `docs/04` `1.3` 的完整映射表。
+
+---
+
+## 5. 下一步：需要你提供什么
+
+要把它接到公司业务上，最小输入是：
+
+1. **3-10 条真实 trace**（任意格式即可，我们先写适配）：能看到最终产物/答案、工具调用、usage。
+2. **业务验收条件**：哪些是硬性要求（error）、哪些只是提示（warning）。例如"必须产出 mp4 且时长 15-30s""最终答案必须包含分镜表"。
+3. **如果有 Lean 证明任务**：题目 statement + 允许的 import（是否依赖 Mathlib）。
+
+拿到后按 `docs/04` `9` 五步走：形式化 → 接 trace → static 预检 → Lean 内核验证 → CI + 证书。
+
+---
+
+## 6. FAQ
+
+**Q：没装 Lean 能用吗？**
+A：能。`--mode static`（或默认 auto + 未安装 Lean）只做静态审计 + 规则检查，报告标注 `trust=static`，适合先跑通流程；正式验收需要 Lean 内核验证。
+
+**Q：为什么不直接用 LLM judge 打分？**
+A：LLM judge 不可复现、可被 prompt 操纵，不能作为 hard gate。本工具把 LLM 放在"生成/修复"侧；判定只认确定性检查器。规则里也无法表达"质量好"这类主观条件（只能 warning/info）。
+
+**Q：和 `lake comparator` 什么关系？**
+A：v1（本仓库）自己组装证明 + `lean --json` + `#print axioms` + 文本级 statement 比较；`lake comparator` 提供更严格的类型级 statement 比较与 bwrap 沙箱，是 v0.2 的升级方向。两者判定语义一致：statement 一致 + 公理白名单 + 内核接受。
+
+**Q：业务规则任务需要 Lean 吗？**
+A：不需要。`kind=trace_rules` 的任务只跑规则引擎，`trust=static`。
+
+**Q：报告里的 `score` 和 `verified` 有什么区别？**
+A：`verified` 是判决（全部 error 门禁通过）；`score` 只用于排序/改进（门禁加权分 + 效率分 − 作弊扣分），不改变判决。
+
+**Q：换 Lean 版本会怎样？**
+A：证书记录 Lean 版本与 commit；公理名（如 native_decide 生成公理）、诊断格式可能变化。升级后需重放回归；建议固定 `lean-toolchain` 与 `lake-manifest.json`。
+
+---
+
+## 7. 目录导航（详细）
+
+| 路径 | 内容 |
+| --- | --- |
+| `README.md` | 快速开始、命令、接入指南 |
+| `docs/00-overview.md` | 本文：导览与交付清单 |
+| `docs/01-lean4-primer.md` | Lean 4 入门 |
+| `docs/02-learning-path.md` | 6 周学习路径 |
+| `docs/03-ecosystem-and-eval.md` | 生态与评估调研 |
+| `docs/04-eval-blueprint.md` | 评估方案设计与落地手册 |
+| `docs/06-lean-toolchain.md` | 工具链与环境 |
+| `docs/07-self-review.md` | 独立评审记录 |
+| `lean_eval/` | 评估器实现 |
+| `examples/` | 示例 task/trace/config/artifacts |
+| `tests/` | 单元测试与集成测试 |
+| `scripts/` | 安装/冒烟/一键 demo 脚本 |
+| `leanenv/` | 真实 Lean 冒烟工程与实测 JSON |
+| `reports/` | 生成的报告（gitignore，运行时创建） |

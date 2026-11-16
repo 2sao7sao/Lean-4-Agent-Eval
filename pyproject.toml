@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lean-eval"
+version = "0.1.0"
+description = "Trace-driven Lean-like automated evaluation harness"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+lean-eval = "lean_eval.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["lean_eval*"]

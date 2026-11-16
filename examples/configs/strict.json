@@ -1,0 +1,10 @@
+{
+  "mode": "lean",
+  "profile": "strict",
+  "lean": {
+    "repeat": 2
+  },
+  "checks": {
+    "native_decide": "error"
+  }
+}

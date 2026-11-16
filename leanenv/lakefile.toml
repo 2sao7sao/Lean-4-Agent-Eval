@@ -1,0 +1,6 @@
+name = "leanenv"
+version = "0.1.0"
+defaultTargets = ["LeanEnv"]
+
+[[lean_lib]]
+name = "LeanEnv"

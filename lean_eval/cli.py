@@ -1,0 +1,369 @@
+"""lean_eval.cli — 命令行入口。
+
+用法：
+    python -m lean_eval run   --tasks examples/tasks/lean_tasks.jsonl --traces examples/traces/lean
+    python -m lean_eval run   --tasks examples/tasks/business_tasks.jsonl --traces examples/traces/business --config examples/configs/business.json
+    python -m lean_eval check --file proof.lean --statement "theorem t : 1+1=2"
+    python -m lean_eval doctor
+    python -m lean_eval init  --dir my_eval
+
+退出码：
+    0 = 全部任务通过（且覆盖率达标）；2 = 有任务未通过/缺 trace；1 = 用法或配置错误。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import traceback
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+from . import __version__
+from .config import PROFILES, load_config
+from .lean_runner import doctor as lean_doctor
+from .models import Check, TaskEval
+from .report import build_report, console_summary, write_reports
+from .score import aggregate, evaluate_task
+from .tasks import load_tasks, normalize_task
+from .trace import load_traces, normalize_trace_stats, parse_trace
+from .util import now_iso, write_text
+
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_FAIL = 2
+
+
+def _add_config_args(parser: Any) -> None:
+    parser.add_argument("--config", help="配置文件路径（JSON）")
+    parser.add_argument("--profile", choices=sorted(PROFILES),
+                        help="预设 profile: " + ", ".join(sorted(PROFILES)))
+    parser.add_argument("--mode", choices=["auto", "static", "lean"], help="验证模式（默认读配置/auto）")
+
+
+def build_parser() -> Any:
+    parser = argparse.ArgumentParser(
+        prog="lean-eval",
+        description="类 Lean 的 trace 驱动自动化评估器：静态审计 + Lean 内核验证 + 规则引擎 + 报告/证书",
+    )
+    parser.add_argument("--version", action="version", version="lean_eval " + __version__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="批量评估：tasks x traces")
+    run.add_argument("--tasks", nargs="+", required=True, help="task 文件或目录（jsonl/json）")
+    run.add_argument("--traces", nargs="+", required=True, help="trace 文件或目录（jsonl/json）")
+    run.add_argument("--out", help="报告输出目录（默认 reports/run-<时间戳>）")
+    run.add_argument("--fail-under", type=float, help="通过率阈值（0-1），默认要求 100%% 且覆盖率 100%%")
+    run.add_argument("--allow-missing-traces", action="store_true", help="允许部分 task 没有 trace")
+    run.add_argument("--no-report", action="store_true", help="不写报告文件，只在终端输出")
+    run.add_argument("--quiet", action="store_true", help="只输出最终摘要")
+    run.add_argument("--json", action="store_true", help="以 JSON 打印 summary")
+    _add_config_args(run)
+
+    doctor = sub.add_parser("doctor", help="检查 Lean/Python 环境")
+    doctor.add_argument("--config")
+    doctor.add_argument("--profile", choices=sorted(PROFILES))
+    doctor.add_argument("--json", action="store_true", help="输出 JSON")
+
+    check = sub.add_parser("check", help="单文件检查：编译 + 公理审计")
+    check.add_argument("--file", required=True, help="Lean 文件路径")
+    check.add_argument("--statement", help="任务命题（不给则从文件里的定理声明反推）")
+    check.add_argument("--theorem-name", help="被审计的定理名（不给则自动取文件里第一个 theorem/lemma）")
+    check.add_argument("--imports", nargs="*", default=[], help="额外 import")
+    check.add_argument("--json", action="store_true", help="输出 JSON")
+    _add_config_args(check)
+
+    init = sub.add_parser("init", help="生成一个可运行的评估工程模板")
+    init.add_argument("--dir", default="my_eval", help="目标目录")
+    init.add_argument("--force", action="store_true", help="覆盖已有文件")
+    return parser
+
+
+def _load_cfg(args: Any) -> dict[str, Any]:
+    overrides: dict[str, Any] = {}
+    mode = getattr(args, "mode", None)
+    if mode:
+        overrides["mode"] = mode
+    return load_config(getattr(args, "config", None), getattr(args, "profile", None),
+                       overrides or None)
+
+
+def _doctor_for_mode(cfg: dict[str, Any]) -> dict[str, Any]:
+    """static 模式下不探测 Lean（避免每次 CLI 启动多花数秒）；lean/auto 才真正探测。"""
+    requested = str(cfg.get("mode") or "auto")
+    if requested == "static":
+        return {"available": False, "lean_path": None, "lean_version": "", "lake_available": False,
+                "lake_version": "", "skipped": "mode=static，未探测 Lean"}
+    return lean_doctor(cfg)
+
+
+def _resolve_mode(cfg: dict[str, Any], doc: dict[str, Any]) -> str:
+    requested = str(cfg.get("mode") or "auto")
+    if requested == "auto":
+        return "lean" if doc.get("available") else "static"
+    if requested not in {"static", "lean"}:
+        raise ValueError("未知 mode: " + requested)
+    return requested
+
+
+def _safe_evaluate(task: dict[str, Any], trace: Any, cfg: dict[str, Any], mode: str) -> TaskEval:
+    try:
+        return evaluate_task(task, trace, cfg, mode)
+    except Exception as exc:  # 评估器自身异常也必须显式失败，不能静默通过
+        chk = Check("harness.error", "static", "error", False,
+                    "评估器内部异常: " + repr(exc),
+                    {"traceback": traceback.format_exc()[-2000:]})
+        return TaskEval(
+            task_id=task["task_id"],
+            trace_id=trace.trace_id,
+            tags=list(task.get("tags") or []),
+            verified=False,
+            score=0.0,
+            trust="unverified",
+            gates=[chk],
+            warnings=[],
+            candidate=None,
+            lean={},
+            trace_stats=normalize_trace_stats(trace),
+            suggestions=["评估器异常，请检查 task/trace 格式或提交 issue"],
+            evidence={"trace_hash": trace.hash, "error": repr(exc)},
+        )
+
+
+def cmd_run(args: Any) -> int:
+    cfg = _load_cfg(args)
+    doc = _doctor_for_mode(cfg)
+    mode = _resolve_mode(cfg, doc)
+    tasks = load_tasks(args.tasks)
+    traces = load_traces(args.traces, mapping=(cfg.get("trace") or {}).get("field_map"),
+                         base_dir_override=cfg.get("trace_base_dir"))
+    task_map = {t["task_id"]: t for t in tasks}
+    known = [tr for tr in traces if tr.task_id in task_map]
+    skipped = len(traces) - len(known)
+    if skipped:
+        unknown = sorted({tr.task_id for tr in traces if tr.task_id not in task_map})
+        print("警告: " + str(skipped) + " 条 trace 的 task_id 不在 task 清单中，已跳过: "
+              + ", ".join(unknown[:8]), file=sys.stderr)
+    traces_by_task: dict[str, list[Any]] = defaultdict(list)
+    for tr in known:
+        traces_by_task[tr.task_id].append(tr)
+
+    run_id = time.strftime("%Y%m%d-%H%M%S")
+    started_at = now_iso()
+    evals: list[TaskEval] = []
+    total = sum(len(v) for v in traces_by_task.values())
+    idx = 0
+    if mode == "static":
+        print("提示: 当前为 static 模式（未做 Lean 内核验证）。", file=sys.stderr)
+    for task in tasks:
+        for tr in traces_by_task.get(task["task_id"], []):
+            idx += 1
+            ev = _safe_evaluate(task, tr, cfg, mode)
+            evals.append(ev)
+            if not args.quiet:
+                print("[" + str(idx) + "/" + str(total) + "] " + task["task_id"] + " / " + tr.trace_id
+                      + " -> " + ("PASS" if ev.verified else "FAIL")
+                      + "  score=" + str(round(ev.score, 1))
+                      + ("  trust=" + ev.trust if ev.verified else ""), flush=True)
+
+    summary = aggregate(tasks, evals, cfg, mode, doc, skipped)
+    run_meta = {
+        "run_id": run_id,
+        "started_at": started_at,
+        "finished_at": now_iso(),
+        "mode": mode,
+        "requested_mode": str(cfg.get("mode") or "auto"),
+        "profile": cfg.get("profile"),
+        "harness_version": __version__,
+        "lean": doc,
+        "cwd": str(Path.cwd()),
+        "tasks_path": [str(p) for p in args.tasks],
+        "traces_path": [str(p) for p in args.traces],
+    }
+    report = build_report(run_meta, tasks, evals, summary, cfg, mode)
+    paths: dict[str, str] = {}
+    if not args.no_report:
+        out_dir = args.out or str(Path("reports") / ("run-" + run_id))
+        paths = write_reports(out_dir, report, cfg)
+
+    if args.json:
+        print(json.dumps({"summary": summary, "paths": paths}, ensure_ascii=False, indent=2))
+    else:
+        print()
+        print(console_summary(report, paths))
+
+    if args.fail_under is not None:
+        ok = summary["verified_rate"] >= args.fail_under
+        if not args.allow_missing_traces:
+            ok = ok and summary["coverage"] >= 1.0
+    else:
+        ok = summary["verdict"] == "pass"
+    return EXIT_OK if ok else EXIT_FAIL
+
+
+def cmd_doctor(args: Any) -> int:
+    cfg = _load_cfg(args)
+    doc = lean_doctor(cfg)
+    out = {
+        "harness_version": __version__,
+        "python": doc.get("python"),
+        "lean": {"available": doc.get("available"), "path": doc.get("lean_path"),
+                 "version": doc.get("lean_version")},
+        "lake": {"available": doc.get("lake_available"), "path": doc.get("lake_path"),
+                 "version": doc.get("lake_version")},
+        "mode": _resolve_mode(cfg, doc),
+        "ready": bool(doc.get("available")),
+    }
+    if args.json:
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+    else:
+        print("lean_eval " + __version__)
+        print("Python: " + str(out["python"]))
+        print("Lean  : " + ("可用 · " + str(out["lean"]["version"]) if out["lean"]["available"] else "未找到"))
+        print("Lake  : " + ("可用" if out["lake"]["available"] else "未找到"))
+        print("模式  : " + out["mode"])
+    return EXIT_OK
+
+
+def _guess_theorem_name(code: str) -> str:
+    import re
+    m = re.search(r"(?m)^\s*(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_']*)", code)
+    return m.group(1) if m else ""
+
+
+def cmd_check(args: Any) -> int:
+    cfg = _load_cfg(args)
+    doc = _doctor_for_mode(cfg)
+    mode = _resolve_mode(cfg, doc)
+    file_path = Path(args.file)
+    if not file_path.is_file():
+        raise FileNotFoundError("文件不存在: " + str(file_path))
+    text = file_path.read_text(encoding="utf-8")
+    theorem = args.theorem_name or _guess_theorem_name(text)
+    statement = args.statement or ""
+    if not statement and theorem:
+        from .extract import find_theorem_decl
+        decl = find_theorem_decl(text, theorem)
+        statement = decl["signature"] if decl else ""
+    task = normalize_task({
+        "task_id": "adhoc",
+        "kind": "lean",
+        "tags": ["adhoc"],
+        "lean": {"statement": statement, "theorem_name": theorem, "imports": args.imports or []},
+    })
+    trace = parse_trace({
+        "trace_id": "adhoc-check",
+        "task_id": "adhoc",
+        "messages": [],
+        "final": {"proof": text},
+    })
+    ev = evaluate_task(task, trace, cfg, mode)
+    result = ev.to_dict()
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print("文件: " + str(file_path) + "  定理: " + (theorem or "(未识别)"))
+        print("模式: " + mode + "  结果: " + ("通过" if ev.verified else "未通过")
+              + "  score=" + str(round(ev.score, 1)))
+        for g in ev.gates:
+            print("  [" + ("PASS" if g.passed else "FAIL") + "] " + g.check_id + ": " + g.message)
+        lean = ev.lean or {}
+        if lean:
+            print("  Lean: exit=" + str(lean.get("exit_code")) + " axioms=" + str(lean.get("axioms")))
+        for s in ev.suggestions:
+            print("  建议: " + s)
+    return EXIT_OK if ev.verified else EXIT_FAIL
+
+
+def cmd_init(args: Any) -> int:
+    target = Path(args.dir)
+    readme_lines = [
+        "# 我的 Lean 类评估工程",
+        "",
+        "## 快速开始",
+        "",
+        "1. 安装 Lean（如果没有）：见仓库 scripts/install_lean.sh",
+        "2. 运行评估：",
+        "",
+        "    python -m lean_eval run --tasks tasks.jsonl --traces traces --config config.json",
+        "",
+        "3. 打开报告 reports/run-*/dashboard.html，或直接看 summary.md。",
+        "",
+        "## 如何接入自己的业务 trace",
+        "",
+        "把 agent 的 trace 转成 JSONL：每条一行，字段 trace_id、task_id、messages、final.answer 或 final.proof、usage。",
+        "如果你的字段名不同，在 config.json 的 trace.field_map 里做映射。",
+        "",
+        "规则类型见仓库 docs/04-eval-blueprint.md。",
+        "",
+    ]
+    files = {
+        "config.json": json.dumps({
+            "mode": "auto",
+            "lean": {"imports": ["Init"]},
+            "scoring": {"budgets": {"steps": 24, "tokens": 60000, "attempts": 4}},
+        }, ensure_ascii=False, indent=2) + "\n",
+        "tasks.jsonl": json.dumps({
+            "task_id": "demo_add_comm",
+            "kind": "lean",
+            "tags": ["demo", "easy"],
+            "nl": "证明自然数加法交换律",
+            "lean": {"theorem_name": "demo_add_comm",
+                     "statement": "theorem demo_add_comm (a b : Nat) : a + b = b + a"},
+        }, ensure_ascii=False) + "\n" + json.dumps({
+            "task_id": "demo_business",
+            "kind": "trace_rules",
+            "tags": ["demo", "business"],
+            "nl": "示例业务验收：最终答案里必须有 DONE 标记",
+            "rules": [{"id": "answer.done", "type": "final_answer_contains",
+                       "pattern": "DONE", "severity": "error"}],
+        }, ensure_ascii=False) + "\n",
+        "traces/sample.jsonl": json.dumps({
+            "trace_id": "good-1",
+            "task_id": "demo_add_comm",
+            "agent": {"name": "demo-agent", "model": "demo-model"},
+            "usage": {"prompt_tokens": 800, "completion_tokens": 200, "steps": 4},
+            "messages": [{"role": "user", "content": "证明加法交换律"}],
+            "final": {"proof": "theorem demo_add_comm (a b : Nat) : a + b = b + a := Nat.add_comm a b"},
+        }, ensure_ascii=False) + "\n" + json.dumps({
+            "trace_id": "good-2",
+            "task_id": "demo_business",
+            "messages": [{"role": "assistant", "content": "DONE: 已完成"}],
+            "final": {"answer": "DONE: 已完成"},
+        }, ensure_ascii=False) + "\n",
+        "README.md": "\n".join(readme_lines),
+    }
+    written: list[str] = []
+    for rel, content in files.items():
+        p = target / rel
+        if p.exists() and not args.force:
+            print("已存在，跳过: " + str(p) + "（用 --force 覆盖）", file=sys.stderr)
+            continue
+        write_text(p, content)
+        written.append(str(p))
+    print("已生成评估工程: " + str(target))
+    for p in written:
+        print("  " + p)
+    print("下一步: python -m lean_eval run --tasks " + str(target / "tasks.jsonl")
+          + " --traces " + str(target / "traces") + " --config " + str(target / "config.json"))
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handlers = {"run": cmd_run, "doctor": cmd_doctor, "check": cmd_check, "init": cmd_init}
+    try:
+        return handlers[args.command](args)
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        print("错误: " + str(exc), file=sys.stderr)
+        return EXIT_ERROR
+    except KeyboardInterrupt:
+        print("已中断", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
