@@ -91,7 +91,7 @@ def evaluate_task(task: dict[str, Any], trace: Trace, cfg: dict[str, Any],
                   mode: str = "static") -> TaskEval:
     """评估一个 task 的一条 trace。"""
     checks: list[Check] = []
-    candidates = collect_candidates(trace, task)
+    candidates = collect_candidates(trace, task, cfg=cfg)
     primary: Candidate | None = candidates[0] if candidates else None
 
     if primary is None:
@@ -162,6 +162,8 @@ def evaluate_task(task: dict[str, Any], trace: Trace, cfg: dict[str, Any],
         "trace_file": trace.source_path,
         "lean_version": lean_info.get("lean_version", "") if lean_info else "",
         "lean_file_hash": sha256_text(lean_info.get("file_text", "")) if lean_info else None,
+        "lean_audit_file_hash": sha256_text(lean_info.get("audit_file_text", "")) if lean_info else None,
+        "lean_audit_ok": lean_info.get("audit_ok") if lean_info else None,
         "axioms": lean_info.get("axioms") if lean_info else None,
     }
 

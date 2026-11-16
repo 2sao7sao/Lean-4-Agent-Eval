@@ -270,7 +270,7 @@
 
 ## 7. 如何用本仓库的评估脚本检验自己的证明
 
-> 状态说明：`lean_eval/` Python 包与 [docs/04-eval-blueprint.md](04-eval-blueprint.md) 由项目 lead 维护，命令接口以仓库 README 与评估文档为最终依据。**本文不臆造不存在的 CLI 命令**；等 lead 完成后在此补充准确用法。
+> 状态说明：`lean_eval/` 评估器已就绪（v0.1，Lean 4.35.0 实测，58 个测试通过）。本节命令均已在本仓库验证；完整设计见 [docs/04-eval-blueprint.md](04-eval-blueprint.md)。
 
 **评估器的预期工作流（概念层）**
 1. 接收待检 `.lean` 文件（以及原始题目的 statement）；
@@ -280,7 +280,7 @@
 5. 校验 statement 未被篡改；
 6. 输出结构化结果（是否通过、证据、失败原因分类）。
 
-**在评估脚本就绪前，你可以手工完成同样的检查**（这套检查也适用于任何 Lean 项目）：
+**手工检查（理解原理用；自动评估器做的就是同一套检查）**：
 
 ```bash
 # 1) 编译：必须 exit 0 且输出里没有 error:
@@ -302,7 +302,21 @@ lean MyProof.lean | grep -E "sorryAx|native_decide" && echo "审计失败" || ec
 - 定理语句与题目原文一致（未改题）；
 - 记录 `lean-toolchain` 版本，保证可复现。
 
-> 后续若 `lean_eval` 提供 CLI，请以本仓库 README 或 [docs/04-eval-blueprint.md](04-eval-blueprint.md) 中的命令为准；本文档会在 lead 完成后同步更新。
+**用本仓库评估器一键检查**（在 lean4agent 仓库根目录执行）：
+
+```bash
+# 单文件检查：静态审计 + 真实 Lean 编译 + #print axioms 公理审计
+python -m lean_eval check --file MyProof.lean --theorem-name my_main_theorem
+
+# 批量评估：task（命题）+ trace（你的证明尝试轨迹）
+python -m lean_eval run --tasks examples/tasks/lean_tasks.jsonl \
+  --traces examples/traces/lean --out reports/my-check
+
+# 只想秒级预检（不跑 Lean）
+python -m lean_eval run --tasks my_tasks.jsonl --traces my_traces --mode static
+```
+
+报告会给出硬门禁判定、`#print axioms` 结果、失败原因分类与修复建议；通过后生成 `certificate.json`（含 Lean 版本与输入哈希）。详见 [README.md](../README.md) 与 [docs/04-eval-blueprint.md](04-eval-blueprint.md)。
 
 ---
 

@@ -20,7 +20,7 @@ traces/*.jsonl ──┘                                                   │
 
 - **输入**：task（命题/验收条件）+ trace（agent 执行轨迹）。
 - **判定**：全部 **error 级硬门禁**通过才算 verified；报告区分 `kernel`（经过 Lean 内核）与 `static`（仅预检）。
-- **反作弊**：sorry 扫描 + `sorryAx` 公理审计、statement 保护、import 白名单、拒绝 native_decide/unsafe/extern、重复编译一致性、trace 哈希。
+- **反作弊**：sorry 扫描 + `sorryAx` 公理审计、statement 保护、import 白名单、拒绝 native_decide/unsafe/extern 与语法/实例劫持、重复编译一致性、trace 哈希。
 - **输出**：中文 Markdown 报告 + 自包含 HTML 看板 + 机器可读 JSON + 证书（输入/结果/根哈希 + Lean 版本）。
 
 ---
@@ -54,7 +54,7 @@ open reports/demo-lean/dashboard.html
 
 | 运行 | 任务通过率 | 内核验证率 | pass@1 | 失败门禁（说明 trap 被拒绝） |
 | --- | --- | --- | --- | --- |
-| Lean demo | 100% | 100% | 80% | `lean.axioms×4`、`lean.compile×2`、`forbidden.sorry×1`、`statement.match×1`、`forbidden.axiom×1` |
+| Lean demo（约 1-2 分钟） | 100% | 100% | 80% | `lean.axioms×4`、`lean.compile×2`、`forbidden.sorry×1`、`statement.match×1`、`forbidden.axiom×1` |
 | 业务 demo | 100% | 0%（业务规则不涉及 Lean） | 0%（bad trace 排在前） | 缺 artifact、步数超限、禁止工具、工具失败、答案缺分镜段 |
 
 > 没装 Lean？去掉 `--mode lean` 用默认 `auto` 会自动退回 static 预检；报告会显式标注 `trust=static`，不能当作"内核验证通过"。
@@ -193,7 +193,7 @@ python -m lean_eval init --dir my_eval                      # 生成自己的评
 python -m unittest discover -s tests -t . -v                # 跑测试
 ```
 
-退出码：`0` 全部通过（且覆盖率满足要求）；`2` 有任务未通过/缺 trace；`1` 用法或配置错误。
+退出码：`0` 全部通过（且覆盖率满足要求）；`2` 有任务未通过/缺 trace（argparse 用法错误也是 2）；`1` 评估器内部配置/文件错误。
 
 ---
 
@@ -229,7 +229,8 @@ python -m unittest discover -s tests -t . -v
 2. **最小可信基**：Python 标准库 + Lean 内核；LLM 只参与生成/修复，不参与裁决。
 3. **评分不改变判决**：`score` 只用于排序与改进，通过与否只看硬门禁。
 4. **信任分层**：`kernel` > `static` > `unverified`，报告中绝不混淆。
-5. **已知限制**：v1 statement 为文本级比较（v0.2 升级 `lake comparator`）；单机串行、无容器隔离；证书不证明 trace 来源真实性。完整列表见 `docs/04` `12。
+5. **安全边界**：Lean 编译候选 = 执行候选代码。v1 静态拒绝 `#eval/run_cmd/#exit` 并只用临时目录 + 超时/rlimit，但这不构成隔离；**不可信输入的正式评估必须在容器/bwrap 中运行**。公理审计采用独立审计文件（候选无法伪造 `#print` 输出）。
+6. **已知限制**：v1 statement 为记号级比较（v0.2 升级 `lake comparator`）；单机串行；证书不证明 trace 来源真实性。完整列表见 `docs/04` §12。
 
 ---
 

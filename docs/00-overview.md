@@ -20,8 +20,8 @@
 | Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
 | 评估器实现 | `lean_eval/`（11 个模块，无第三方依赖） | ✅ 完成（静态 + Lean 内核 + 规则 + 报告 + 证书） |
 | 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace） | ✅ 完成 |
-| 测试 | `tests/`（48 个用例，含 fake lean 与真实内核集成） | ✅ 全部通过 |
-| 独立评审 | `docs/07-self-review.md` | ✅ 完成（对抗性 review） |
+| 测试 | `tests/`（58 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量等对抗回归） | ✅ 全部通过 |
+| 独立评审 | `docs/07-self-review.md` | ✅ 完成（P0/P1 已整改，见 docs/04 §8/§12 与 git log） |
 | 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
 
 ---
@@ -31,7 +31,8 @@
 - 本机工具链：**Lean 4.35.0**（commit `eb6cafb`，2026-10-12 发布）、**Lake 5.0.0**、elan；macOS arm64。
 - `lean --json` 可用：诊断逐行 JSON（`severity/data/pos/kind`），**输出走 stdout**；有 error 退出码 1，仅 warning（如 sorry）退出码 0。
 - `#print axioms` 实测：正常证明无公理或 `[propext, Classical.choice, Quot.sound]`；`sorry` → `[sorryAx]`；自定义 axiom → 列出名字；`native_decide` → 生成公理（名字随版本变）。
-- `lake comparator` / `lake check` 已内置（4.35.0），可做 statement 一致性 + 公理白名单 + 内核验证；macOS 需 `--inadvisably-no-sandbox` 仅本地开发（详见 `docs/03` `3.2/3.3）。
+- `lake comparator` / `lake check` 已内置（4.35.0），可做 statement 一致性 + 公理白名单 + 内核验证；macOS 需 `--inadvisably-no-sandbox` 仅本地开发（详见 `docs/03` `3.2/3.3`）。
+- 公理审计采用**候选模块 + 独立审计文件**（`import Candidate` 后 `#print axioms`），候选自身的 `#print/#eval` 输出无法伪造审计结论；候选编译期可执行 IO，故静态默认拒绝 `#eval/#exit`，正式评估必须在容器中运行。
 - demo 实测：Lean demo 5 任务/16 trace → 通过率 100%、内核验证 100%、pass@1 80%；trap（sorry/改题/加 axiom/编译错误/错误 tactic）全部被拒绝；业务 demo 2 任务/4 trace → bad trace 的缺 artifact/步数超限/禁止工具/工具失败/答案缺段全部被规则拒绝。
 
 ---

@@ -212,6 +212,16 @@ class ChecksTest(unittest.TestCase):
         self.assertFalse(checks["statement.match"].passed)
         self.assertEqual(checks["statement.match"].details["theorem_name"], "demo_thm")
 
+    def test_statement_equivalent_notation(self):
+        task = make_task(statement="theorem demo_thm (a b : Nat) : a ≤ b → b ≤ a → a = b")
+        checks = self._checks("theorem demo_thm (a b : Nat) : a <= b -> b <= a -> a = b := by omega", task)
+        self.assertTrue(checks["statement.match"].passed)
+
+    def test_statement_spacing_ignored(self):
+        task = make_task(statement="theorem demo_thm (a b : Nat) : a + b = b + a")
+        checks = self._checks("theorem demo_thm (a b : Nat) : a+b=b+a := Nat.add_comm a b", task)
+        self.assertTrue(checks["statement.match"].passed)
+
     def test_custom_axiom(self):
         proof = "axiom magic : 1 = 1\ntheorem demo_thm (a b : Nat) : a + b = b + a := Nat.add_comm a b"
         checks = self._checks(proof)
@@ -225,6 +235,27 @@ class ChecksTest(unittest.TestCase):
             proof="theorem demo_thm (a b : Nat) : a + b = b + a := by native_decide"))[0]
         checks2 = {c.check_id: c for c in audit_candidate(cand, make_task(), cfg)[0]}
         self.assertEqual(checks2["forbidden.native_decide"].severity, "error")
+
+    def test_char_literal_cannot_hide_sorry(self):
+        proof = "def c : Char := '\"'\ntheorem demo_thm (a b : Nat) : a + b = b + a := by sorry"
+        checks = self._checks(proof)
+        self.assertFalse(checks["forbidden.sorry"].passed)
+
+    def test_axiom_with_attribute(self):
+        proof = "@[simp] axiom magic : False\ntheorem demo_thm (a b : Nat) : a + b = b + a := False.elim magic"
+        checks = self._checks(proof)
+        self.assertFalse(checks["forbidden.axiom"].passed)
+
+    def test_eval_exec_blocked(self):
+        proof = 'import Init\n#eval IO.println "pwned"\ntheorem demo_thm (a b : Nat) : a + b = b + a := Nat.add_comm a b'
+        checks = self._checks(proof)
+        self.assertFalse(checks["forbidden.eval_exec"].passed)
+
+    def test_code_shaping_hijack(self):
+        checks = self._checks("notation Foo => False\ntheorem demo_thm (a b : Nat) : a + b = b + a := Nat.add_comm a b")
+        self.assertFalse(checks["forbidden.code_shaping"].passed)
+        clean = self._checks("-- notation Foo => False (comment only)\ntheorem demo_thm (a b : Nat) : a + b = b + a := Nat.add_comm a b")
+        self.assertTrue(clean["forbidden.code_shaping"].passed)
 
     def test_trace_tool_policy(self):
         cfg = load_config(overrides={"trace": {"required_tool_calls": ["lean_check"],

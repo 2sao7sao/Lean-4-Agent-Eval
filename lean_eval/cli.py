@@ -285,9 +285,9 @@ def cmd_init(args: Any) -> int:
         "## 快速开始",
         "",
         "1. 安装 Lean（如果没有）：见仓库 scripts/install_lean.sh",
-        "2. 运行评估：",
+        "2. 在 lean4agent 仓库根目录运行评估（本工程只放数据，不放代码）：",
         "",
-        "    python -m lean_eval run --tasks tasks.jsonl --traces traces --config config.json",
+        "    python -m lean_eval run --tasks <本目录>/tasks.jsonl --traces <本目录>/traces --config <本目录>/config.json",
         "",
         "3. 打开报告 reports/run-*/dashboard.html，或直接看 summary.md。",
         "",
@@ -346,8 +346,10 @@ def cmd_init(args: Any) -> int:
     print("已生成评估工程: " + str(target))
     for p in written:
         print("  " + p)
-    print("下一步: python -m lean_eval run --tasks " + str(target / "tasks.jsonl")
-          + " --traces " + str(target / "traces") + " --config " + str(target / "config.json"))
+    print("下一步（在 lean4agent 仓库根目录执行）: python -m lean_eval run --tasks "
+          + str((target / "tasks.jsonl").resolve())
+          + " --traces " + str((target / "traces").resolve())
+          + " --config " + str((target / "config.json").resolve()))
     return EXIT_OK
 
 

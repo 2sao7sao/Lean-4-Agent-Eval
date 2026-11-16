@@ -14,7 +14,7 @@ from typing import Any, Iterable
 
 from .util import read_json, read_jsonl, truncate
 
-IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
+IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_'.]*$")
 
 
 class TaskSpecError(ValueError):

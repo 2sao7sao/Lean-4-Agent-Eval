@@ -168,6 +168,13 @@ def strip_lean_comments(code: str) -> str:
             out.append(" " if c != "\n" else "\n")
             i += 1
             continue
+        if c == "'" and (i == 0 or not (code[i - 1].isalnum() or code[i - 1] in "_'")):
+            # Lean 字符字面量：'a'、'\n'、'"' 等；避免被误判为字符串开头而吞掉后续代码
+            m = re.match(r"'(?:\\.|[^'\\\n])'", code[i:])
+            if m:
+                out.extend(" " * len(m.group(0)))
+                i += len(m.group(0))
+                continue
         if c == '"':
             in_str = True
             out.append(" ")

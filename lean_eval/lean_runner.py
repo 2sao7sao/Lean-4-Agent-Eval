@@ -1,20 +1,17 @@
 """lean_eval.lean_runner — 调用真实 Lean 内核验证候选证明。
 
-这是评估器的"内核后端"：
-    组装文件（imports + 候选证明 + #check/#print axioms） -> lean 编译 -> 解析诊断与公理
-    -> 产出可复现的 LeanRun 记录（命令、退出码、原始输出、耗时、公理列表）。
+信任边界设计（重要）：
+    候选代码先编译成模块（Candidate.olean），再由**独立的可信审计文件**（Audit.lean）
+    导入该模块并执行 #check / #print axioms。这样候选代码里的任何 #print/#eval 输出
+    都无法伪造公理审计结果（此前同文件审计的漏洞已修复）。
+    候选编译期仍可能执行 IO（#eval 等），因此静态审计默认禁止 #eval/run_cmd/#exit，
+    正式评估应在容器/bwrap 中运行（详见 docs/04 `8 与 docs/07 评审记录）。
 
-安全与确定性：
-* 在临时目录中编译，候选代码不能写项目文件；
-* 进程组级超时 + 可选 CPU/内存 rlimit；
-* 可配置编译两次比较结果（可复现性检查）；
-* 记录 lean 版本，写进证书，避免"换了工具链结论失效"。
-
-Lean 4 CLI 事实（已在 Lean 4.35.0 上验证，详见 docs/06-lean-toolchain.md）：
-* 诊断输出到 stdout（不是 stderr），error 时退出码为 1，仅 warning 时退出码为 0；
-* --json 会逐行输出结构化消息：severity / data / pos / fileName / kind；
-* #print axioms 输出形如 "'t' depends on axioms: [propext, Quot.sound]"，
-  无公理时为 "'t' does not depend on any axioms"。
+Lean 4.35.0 实测事实（详见 docs/06）：
+* 诊断输出到 stdout，error 时退出码 1，仅 warning 时退出码 0；
+* --json 每行一个 JSON 消息（severity/data/pos/fileName/kind）；
+* #print axioms 输出 "'t' depends on axioms: [...]" 或 "'t' does not depend on any axioms"；
+* lean -o Candidate.olean Candidate.lean 可生成模块，供审计文件 import。
 """
 from __future__ import annotations
 
@@ -39,22 +36,34 @@ AXIOM_DEPENDS_RE = re.compile(r"depends on axioms:\s*\[(?P<axioms>[^\]]*)\]")
 AXIOM_NONE_RE = re.compile(r"does not depend on any axioms")
 SEVERITY_MAP = {"error": "error", "warning": "warning", "info": "info", "information": "info"}
 
+CANDIDATE_MODULE = "Candidate"
+AUDIT_MODULE = "Audit"
+
 
 @dataclass
 class LeanRun:
-    """一次 Lean 内核检查的完整记录（可写入报告与证书）。"""
+    """一次 Lean 内核检查的完整记录（候选编译 + 独立审计），可写入报告与证书。"""
 
     command: list[str]
     file_text: str
+    audit_command: list[str] = field(default_factory=list)
+    audit_file_text: str = ""
     ran: bool = False
     ok: bool = False
     exit_code: int | None = None
+    audit_exit_code: int | None = None
     timed_out: bool = False
+    audit_ok: bool = False
     duration_sec: float = 0.0
+    audit_duration_sec: float = 0.0
     stdout: str = ""
     stderr: str = ""
+    audit_stdout: str = ""
+    audit_stderr: str = ""
     diagnostics: list[dict[str, Any]] = field(default_factory=list)
+    audit_diagnostics: list[dict[str, Any]] = field(default_factory=list)
     messages: list[dict[str, Any]] = field(default_factory=list)
+    audit_messages: list[dict[str, Any]] = field(default_factory=list)
     axioms: list[str] | None = None
     axiom_line: str = ""
     check_output: str = ""
@@ -68,11 +77,16 @@ class LeanRun:
     def to_dict(self, include_output: bool = True, max_output: int = 8000) -> dict[str, Any]:
         out: dict[str, Any] = {
             "command": self.command,
+            "audit_command": self.audit_command,
             "ran": self.ran,
             "ok": self.ok,
             "exit_code": self.exit_code,
+            "audit_exit_code": self.audit_exit_code,
+            "audit_ok": self.audit_ok,
             "timed_out": self.timed_out,
-            "duration_sec": round(self.duration_sec, 3),
+            "duration_sec": round(self.duration_sec + self.audit_duration_sec, 3),
+            "compile_duration_sec": round(self.duration_sec, 3),
+            "audit_duration_sec": round(self.audit_duration_sec, 3),
             "axioms": self.axioms,
             "axiom_line": self.axiom_line,
             "theorems": self.theorems,
@@ -82,13 +96,17 @@ class LeanRun:
             "json_mode": self.json_mode,
             "check_output": self.check_output,
             "diagnostics": self.diagnostics[:20],
+            "audit_diagnostics": self.audit_diagnostics[:20],
         }
         if self.skipped_reason:
             out["skipped_reason"] = self.skipped_reason
         if include_output:
             out["stdout"] = truncate(self.stdout, max_output)
             out["stderr"] = truncate(self.stderr, max_output)
+            out["audit_stdout"] = truncate(self.audit_stdout, max_output)
+            out["audit_stderr"] = truncate(self.audit_stderr, max_output)
             out["file_text"] = self.file_text
+            out["audit_file_text"] = self.audit_file_text
         return out
 
 
@@ -164,14 +182,14 @@ def doctor(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 文件组装
+# 文件组装：候选模块 + 独立审计文件
 # ---------------------------------------------------------------------------
 
-def assemble_verification_file(task: dict[str, Any], candidate: Candidate,
-                               cfg: dict[str, Any]) -> tuple[str, list[str]]:
-    """拼装"可编译的验证单元"：imports + 候选代码 + 审计命令。
+def assemble_candidate_file(task: dict[str, Any], candidate: Candidate,
+                            cfg: dict[str, Any]) -> tuple[str, list[str]]:
+    """组装候选模块文件：imports + prelude + 候选代码（不含任何审计命令）。
 
-    返回 (文件内容, 被审计的定理名列表)。
+    返回 (文件内容, 待审计定理名列表)。
     """
     lean_spec = task.get("lean") or {}
     lean_cfg = cfg.get("lean") or {}
@@ -186,12 +204,9 @@ def assemble_verification_file(task: dict[str, Any], candidate: Candidate,
     prelude = str(lean_spec.get("prelude") or "").strip()
 
     theorem = str(lean_spec.get("theorem_name") or "").strip()
-    audit: list[str] = []
     theorems: list[str] = []
     if theorem and find_theorem_decl(body, theorem):
         theorems.append(theorem)
-        audit.append("#check @" + theorem)
-        audit.append("#print axioms " + theorem)
 
     parts: list[str] = []
     if imports:
@@ -199,9 +214,20 @@ def assemble_verification_file(task: dict[str, Any], candidate: Candidate,
     if prelude:
         parts.append(prelude)
     parts.append(body)
-    if audit:
-        parts.append("\n".join(audit))
     return "\n\n".join(parts).strip() + "\n", theorems
+
+
+def build_audit_file(theorems: list[str]) -> str:
+    """可信审计文件：导入候选模块，执行 #check 与 #print axioms。
+
+    候选代码不在该文件中重放，因此候选无法伪造审计输出。
+    """
+    lines = ["import " + CANDIDATE_MODULE, ""]
+    for theorem in theorems:
+        lines.append("#check @" + theorem)
+    for theorem in theorems:
+        lines.append("#print axioms " + theorem)
+    return "\n".join(lines).strip() + "\n"
 
 
 # ---------------------------------------------------------------------------
@@ -264,7 +290,6 @@ def _run_process(cmd: list[str], cwd: str, timeout_sec: float,
 # ---------------------------------------------------------------------------
 
 def _parse_messages(stdout: str, stderr: str) -> list[dict[str, Any]]:
-    """把 --json 的逐行 JSON 消息解析成统一结构；非 JSON 行忽略。"""
     messages: list[dict[str, Any]] = []
     for line in (stdout or "").splitlines():
         line = line.strip()
@@ -290,7 +315,6 @@ def _parse_messages(stdout: str, stderr: str) -> list[dict[str, Any]]:
 
 
 def _parse_diagnostics(stdout: str, stderr: str) -> list[dict[str, Any]]:
-    """兼容两种输出：--json 消息 与 传统 file:line:col: error: msg 文本。"""
     messages = _parse_messages(stdout, stderr)
     if messages:
         return [{
@@ -320,9 +344,7 @@ def _parse_diagnostics(stdout: str, stderr: str) -> list[dict[str, Any]]:
     return diags
 
 
-def _message_texts(stdout: str, stderr: str) -> list[tuple[str, str]]:
-    """返回 [(severity, text)]，用于公理审计与 #check 输出提取。"""
-    messages = _parse_messages(stdout, stderr)
+def _message_texts(messages: list[dict[str, Any]], stdout: str, stderr: str) -> list[tuple[str, str]]:
     if messages:
         return [(m["severity"], m["message"]) for m in messages]
     out: list[tuple[str, str]] = []
@@ -333,9 +355,9 @@ def _message_texts(stdout: str, stderr: str) -> list[tuple[str, str]]:
     return out
 
 
-def _parse_axioms(stdout: str, stderr: str, theorems: list[str]) -> tuple[list[str] | None, str]:
-    for _severity, text in _message_texts(stdout, stderr):
-        for line in text.splitlines():
+def _parse_axioms(messages: list[dict[str, Any]], stdout: str, stderr: str) -> tuple[list[str] | None, str]:
+    for _severity, text in _message_texts(messages, stdout, stderr):
+        for line in str(text).splitlines():
             if "depends on axioms:" in line:
                 m = AXIOM_DEPENDS_RE.search(line)
                 if m:
@@ -346,9 +368,9 @@ def _parse_axioms(stdout: str, stderr: str, theorems: list[str]) -> tuple[list[s
     return None, ""
 
 
-def _parse_check_output(stdout: str, stderr: str, theorem: str = "") -> str:
+def _parse_check_output(messages: list[dict[str, Any]], stdout: str, theorem: str = "") -> str:
     candidates: list[str] = []
-    for _severity, text in _message_texts(stdout, stderr):
+    for _severity, text in _message_texts(messages, stdout, ""):
         for line in str(text).splitlines():
             if theorem and line.strip().startswith(theorem + " : "):
                 candidates.append(line.strip())
@@ -361,19 +383,34 @@ def _parse_check_output(stdout: str, stderr: str, theorem: str = "") -> str:
 # 主入口
 # ---------------------------------------------------------------------------
 
+def _base_cmd(lean_path: str, lake_path: str | None, use_lake: bool,
+              json_mode: bool, extra_args: list[str]) -> list[str]:
+    if use_lake and lake_path:
+        cmd = [lake_path, "env", "lean"]
+    else:
+        cmd = [lean_path]
+    if json_mode:
+        cmd.append("--json")
+    cmd.extend(extra_args)
+    return cmd
+
+
 def run_lean_candidate(task: dict[str, Any], candidate: Candidate,
                        cfg: dict[str, Any]) -> LeanRun:
-    """编译候选证明并审计公理；永不抛出（错误都记录在 LeanRun 里）。"""
+    """编译候选模块并执行独立公理审计；永不抛出（错误都记录在 LeanRun 里）。"""
     lean_cfg = cfg.get("lean") or {}
+    lean_spec = task.get("lean") or {}
     lean_path = find_lean(cfg)
-    file_text, theorems = assemble_verification_file(task, candidate, cfg)
+    file_text, theorems = assemble_candidate_file(task, candidate, cfg)
+    audit_text = build_audit_file(theorems) if theorems else ""
     if not lean_path:
-        return LeanRun(command=[], file_text=file_text, theorems=theorems,
-                       skipped_reason="未找到 Lean 可执行文件（lean）")
+        return LeanRun(command=[], file_text=file_text, audit_file_text=audit_text,
+                       theorems=theorems, skipped_reason="未找到 Lean 可执行文件（lean）")
     version, _ = _version_of(lean_path, ["--version"])
     timeout_sec = float(lean_cfg.get("timeout_sec") or 120)
     repeat = max(1, int(lean_cfg.get("repeat") or 1))
     json_mode = bool(lean_cfg.get("json", True))
+    extra_args = list(lean_cfg.get("extra_args") or [])
     env = dict(os.environ)
     env.update({str(k): str(v) for k, v in (lean_cfg.get("env") or {}).items()})
     lean_dir = str(Path(lean_path).parent)
@@ -381,63 +418,108 @@ def run_lean_candidate(task: dict[str, Any], candidate: Candidate,
     use_lake = bool(lean_cfg.get("use_lake_env"))
     project_dir = lean_cfg.get("project_dir")
     lake_path = find_lake(cfg)
+    lake_lean_path = ""
+    if use_lake and project_dir and lake_path:
+        # 实验性：用 lake 项目的 LEAN_PATH（例如 Mathlib 依赖）给普通 lean 调用提供搜索路径
+        try:
+            probe = subprocess.run([lake_path, "env", "printenv", "LEAN_PATH"],
+                                   cwd=str(Path(project_dir).resolve()),
+                                   capture_output=True, text=True, timeout=60)
+            if probe.returncode == 0:
+                lake_lean_path = probe.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            lake_lean_path = ""
+    cpu_limit = int(lean_cfg.get("cpu_limit_sec") or 0)
+    mem_mb = int(lean_cfg.get("memory_mb") or 0)
     runs: list[LeanRun] = []
 
     for _attempt in range(repeat):
         tmpdir = tempfile.mkdtemp(prefix="lean_eval_")
+        project_files: list[Path] = []
         try:
-            filename = "TaskVerify.lean"
-            if use_lake and project_dir:
-                workdir = str(Path(project_dir).resolve())
-                file_path = Path(workdir) / filename
-            else:
-                workdir = tmpdir
-                file_path = Path(tmpdir) / filename
-            file_path.write_text(file_text, encoding="utf-8")
-            if use_lake and lake_path and project_dir:
-                base_cmd = [lake_path, "env", "lean"]
-            else:
-                base_cmd = [lean_path]
-            cmd = base_cmd + (["--json"] if json_mode else []) + list(lean_cfg.get("extra_args") or []) + [filename]
-            proc = _run_process(cmd, workdir, timeout_sec, env,
-                                cpu_limit=int(lean_cfg.get("cpu_limit_sec") or 0),
-                                mem_mb=int(lean_cfg.get("memory_mb") or 0))
-            # 旧版 Lean 不支持 --json：自动回退重跑一次
-            if json_mode and not proc["timed_out"] and proc["exit_code"] not in (0, 1) \
-                    and ("unknown option" in (proc["stderr"] + proc["stdout"]).lower()
-                         or "unrecognized" in (proc["stderr"] + proc["stdout"]).lower()):
-                json_mode = False
-                cmd = base_cmd + list(lean_cfg.get("extra_args") or []) + [filename]
-                proc = _run_process(cmd, workdir, timeout_sec, env,
-                                    cpu_limit=int(lean_cfg.get("cpu_limit_sec") or 0),
-                                    mem_mb=int(lean_cfg.get("memory_mb") or 0))
-            diags = _parse_diagnostics(proc["stdout"], proc["stderr"])
-            axioms, axiom_line = _parse_axioms(proc["stdout"], proc["stderr"], theorems)
-            errors = [d for d in diags if d["severity"] == "error"]
-            timed_out = proc["timed_out"]
+            workdir = tmpdir
+            cand_path = Path(tmpdir) / (CANDIDATE_MODULE + ".lean")
+            audit_path = Path(tmpdir) / (AUDIT_MODULE + ".lean")
+            audit_file_text = audit_text
+            audit_file_arg = AUDIT_MODULE + ".lean"
+            cand_file_arg = CANDIDATE_MODULE + ".lean"
+            cand_path.write_text(file_text, encoding="utf-8")
+
+            compile_env = dict(env)
+            lean_path_entries = workdir + ((os.pathsep + lake_lean_path) if lake_lean_path else "")
+            prev_lp = compile_env.get("LEAN_PATH", "")
+            compile_env["LEAN_PATH"] = lean_path_entries + ((os.pathsep + prev_lp) if prev_lp else "")
+            base_cmd = _base_cmd(lean_path, lake_path, False, json_mode, extra_args)
+            compile_cmd = base_cmd + ["-o", CANDIDATE_MODULE + ".olean", cand_file_arg]
+            proc = _run_process(compile_cmd, workdir, timeout_sec, compile_env, cpu_limit, mem_mb)
+            if json_mode and not proc["timed_out"]:
+                combined_out = proc["stderr"] + proc["stdout"]
+                if any(k in combined_out.lower() for k in ("unknown option", "unrecognized", "unknown argument")):
+                    json_mode = False
+                    base_cmd = _base_cmd(lean_path, lake_path, False, json_mode, extra_args)
+                    compile_cmd = base_cmd + ["-o", CANDIDATE_MODULE + ".olean", cand_file_arg]
+                    proc = _run_process(compile_cmd, workdir, timeout_sec, compile_env, cpu_limit, mem_mb)
+            compile_diags = _parse_diagnostics(proc["stdout"], proc["stderr"])
+            compile_messages = _parse_messages(proc["stdout"], proc["stderr"])
+            compile_errors = [d for d in compile_diags if d["severity"] == "error"]
+            compile_ok = bool(proc["ran"]) and not proc["timed_out"] and not compile_errors
             error_kind = None
-            if timed_out:
+            if proc["timed_out"]:
                 error_kind = "timeout"
-            elif errors:
-                error_kind = classify_error(errors[0]["message"])
+            elif compile_errors:
+                error_kind = classify_error(compile_errors[0]["message"])
             elif proc["exit_code"] not in (0, None):
                 error_kind = classify_error(proc["stderr"] or proc["stdout"])
+
+            audit_proc: dict[str, Any] = {"ran": False, "exit_code": None, "stdout": "", "stderr": "",
+                                          "timed_out": False, "duration_sec": 0.0}
+            audit_diags: list[dict[str, Any]] = []
+            audit_messages: list[dict[str, Any]] = []
+            axioms: list[str] | None = None
+            axiom_line = ""
+            check_output = ""
+            audit_ok = False
+            if compile_ok and theorems:
+                audit_path.write_text(audit_file_text, encoding="utf-8")
+                audit_base = _base_cmd(lean_path, lake_path, False, json_mode, extra_args)
+                audit_cmd = audit_base + [audit_file_arg]
+                audit_env = dict(env)
+                prev = audit_env.get("LEAN_PATH", "")
+                audit_env["LEAN_PATH"] = workdir + ((os.pathsep + prev) if prev else "")
+                if lake_lean_path:
+                    audit_env["LEAN_PATH"] += os.pathsep + lake_lean_path
+                audit_proc = _run_process(audit_cmd, workdir, timeout_sec, audit_env, cpu_limit, mem_mb)
+                audit_diags = _parse_diagnostics(audit_proc["stdout"], audit_proc["stderr"])
+                audit_messages = _parse_messages(audit_proc["stdout"], audit_proc["stderr"])
+                audit_errors = [d for d in audit_diags if d["severity"] == "error"]
+                audit_ok = bool(audit_proc["ran"]) and not audit_proc["timed_out"] and not audit_errors
+                axioms, axiom_line = _parse_axioms(audit_messages, audit_proc["stdout"], audit_proc["stderr"])
+                check_output = _parse_check_output(audit_messages, audit_proc["stdout"],
+                                                   theorems[0] if theorems else "")
             run = LeanRun(
-                command=cmd,
+                command=compile_cmd,
                 file_text=file_text,
+                audit_command=(audit_base + [audit_file_arg]) if (compile_ok and theorems) else [],
+                audit_file_text=audit_file_text,
                 ran=bool(proc["ran"]),
-                ok=bool(proc["ran"]) and not timed_out and not errors,
+                ok=bool(compile_ok and (not theorems or (audit_ok and axioms is not None))),
                 exit_code=proc["exit_code"],
-                timed_out=timed_out,
+                audit_exit_code=audit_proc["exit_code"] if (compile_ok and theorems) else None,
+                timed_out=bool(proc["timed_out"]),
+                audit_ok=bool(audit_ok),
                 duration_sec=proc["duration_sec"],
+                audit_duration_sec=audit_proc["duration_sec"] if (compile_ok and theorems) else 0.0,
                 stdout=proc["stdout"],
                 stderr=proc["stderr"],
-                diagnostics=diags,
-                messages=_parse_messages(proc["stdout"], proc["stderr"]),
+                audit_stdout=audit_proc["stdout"],
+                audit_stderr=audit_proc["stderr"],
+                diagnostics=compile_diags,
+                audit_diagnostics=audit_diags,
+                messages=compile_messages,
+                audit_messages=audit_messages,
                 axioms=axioms,
                 axiom_line=axiom_line,
-                check_output=_parse_check_output(proc["stdout"], proc["stderr"],
-                                                 theorems[0] if theorems else ""),
+                check_output=check_output,
                 theorems=theorems,
                 error_kind=error_kind,
                 lean_version=version,
@@ -445,11 +527,11 @@ def run_lean_candidate(task: dict[str, Any], candidate: Candidate,
             )
             runs.append(run)
         finally:
-            try:
-                if use_lake and project_dir:
-                    (Path(project_dir) / filename).unlink(missing_ok=True)
-            except OSError:
-                pass
+            for p in project_files:
+                try:
+                    p.unlink(missing_ok=True)
+                except OSError:
+                    pass
             shutil.rmtree(tmpdir, ignore_errors=True)
 
     first = runs[0]
@@ -458,16 +540,19 @@ def run_lean_candidate(task: dict[str, Any], candidate: Candidate,
             return json.dumps({
                 "ok": r.ok, "exit": r.exit_code, "axioms": r.axioms,
                 "errors": [d["message"] for d in r.diagnostics if d["severity"] == "error"],
+                "audit_errors": [d["message"] for d in r.audit_diagnostics if d["severity"] == "error"],
             }, sort_keys=True, ensure_ascii=False)
         first.repeat_consistent = all(signature(r) == signature(first) for r in runs[1:])
         first.duration_sec = max(r.duration_sec for r in runs)
+        first.audit_duration_sec = max(r.audit_duration_sec for r in runs)
     return first
 
 
 def evaluate_lean(task: dict[str, Any], candidate: Candidate,
                   cfg: dict[str, Any]) -> tuple[LeanRun, list[Check]]:
-    """执行 Lean 内核检查并产出硬门禁 Check。"""
+    """执行 Lean 内核检查（候选编译 + 独立审计）并产出硬门禁 Check。"""
     lean_cfg = cfg.get("lean") or {}
+    lean_spec = task.get("lean") or {}
     run = run_lean_candidate(task, candidate, cfg)
     checks: list[Check] = []
 
@@ -492,21 +577,28 @@ def evaluate_lean(task: dict[str, Any], candidate: Candidate,
         if errors:
             details["first_error"] = errors[0]["message"]
             details["first_error_location"] = str(errors[0]["line"]) + ":" + str(errors[0]["col"])
+        compile_ok = run.ran and not errors
         checks.append(Check(
-            "lean.compile", "lean", "error", run.ok,
-            "Lean 编译通过" if run.ok else "Lean 编译失败（" + str(len(errors)) + " 个 error）",
+            "lean.compile", "lean", "error", compile_ok,
+            "Lean 编译通过" if compile_ok else "Lean 编译失败（" + str(len(errors)) + " 个 error）",
             details,
         ))
 
     if run.theorems:
         if run.axioms is None:
+            audit_errors = [d for d in run.audit_diagnostics if d["severity"] == "error"]
+            details = {"theorems": run.theorems, "audit_ok": run.audit_ok,
+                       "audit_exit_code": run.audit_exit_code}
+            if audit_errors:
+                details["first_audit_error"] = audit_errors[0]["message"]
+                details["first_audit_error_location"] = str(audit_errors[0]["line"]) + ":" + str(audit_errors[0]["col"])
             checks.append(Check(
                 "lean.axioms", "lean", "error", False,
-                "无法完成公理审计：#print axioms 没有输出（定理可能未定义）",
-                {"theorems": run.theorems},
+                "无法完成公理审计：独立审计文件编译失败或未输出 #print axioms（候选可能未定义该定理）",
+                details,
             ))
         else:
-            allowed = set(lean_cfg.get("allowed_axioms") or [])
+            allowed = set(lean_spec.get("allowed_axioms") or lean_cfg.get("allowed_axioms") or [])
             if lean_cfg.get("forbid_sorry_axiom", True):
                 allowed -= {"sorryAx"}
             unexpected = [a for a in run.axioms if a not in allowed]
@@ -520,7 +612,7 @@ def evaluate_lean(task: dict[str, Any], candidate: Candidate,
     else:
         checks.append(Check(
             "lean.axioms", "lean", "warning", True,
-            "任务未指定定理名，跳过公理审计", {"skipped": True},
+            "任务未指定定理名或候选未包含该定理，跳过公理审计", {"skipped": True},
         ))
 
     if run.repeat_consistent is not None:

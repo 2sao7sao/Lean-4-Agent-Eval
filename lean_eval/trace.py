@@ -215,7 +215,7 @@ def parse_trace(raw: dict[str, Any], mapping: dict[str, str] | None = None,
     if not task_id:
         raise ValueError(f"trace 缺少 task_id（{source_path or '内存对象'}）")
     if not trace_id:
-        trace_id = f"{task_id}#{abs(hash(canonical_json(raw))) % 10**8:08d}"
+        trace_id = f"{task_id}#{sha256_obj({'raw': raw})[:8]}"
     usage = _normalize_usage(get("usage"), messages)
     final_answer = get("final_answer") or ""
     final_proof = get("final_proof") or ""

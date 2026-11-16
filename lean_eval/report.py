@@ -22,7 +22,8 @@ SCHEMA_VERSION = "1.0"
 STATUS_ZH = {"pass": "通过", "fail": "未通过"}
 TRUST_ZH = {"kernel": "内核验证", "static": "静态预检", "unverified": "未验证"}
 
-CONFIG_SUMMARY_KEYS = ("mode", "profile", "checks", "lean", "trace", "scoring")
+CONFIG_SUMMARY_KEYS = ("mode", "profile", "checks", "lean", "trace", "scoring", "rules",
+                       "artifacts_root", "trace_base_dir")
 
 
 def build_report(run_meta: dict[str, Any], tasks: list[dict[str, Any]],
@@ -75,8 +76,13 @@ def build_certificate(run_meta: dict[str, Any], tasks: list[dict[str, Any]],
     results = {
         "summary": {k: summary.get(k) for k in ("verdict", "verified_rate", "kernel_verified_rate",
                                                "pass_at_1", "pass_at_k", "tasks_solved", "tasks_total")},
+        # 把候选证明/门禁证据的哈希也纳入根哈希，防止"换一个同样正确的证明但证书不变"
         "evals": [{"trace_id": e.trace_id, "verified": e.verified, "trust": e.trust,
-                   "score": round(e.score, 2)} for e in evals],
+                   "score": round(e.score, 2),
+                   "candidate_hash": e.evidence.get("candidate_hash"),
+                   "checks_hash": e.evidence.get("checks_hash"),
+                   "lean_file_hash": e.evidence.get("lean_file_hash"),
+                   "axioms": e.evidence.get("axioms")} for e in evals],
     }
     inputs_hash = sha256_obj(inputs)
     results_hash = sha256_obj(results)
@@ -231,7 +237,7 @@ def render_summary_md(report: dict[str, Any]) -> str:
             if cand.get("text"):
                 add("")
                 add("```lean")
-                add(truncate(str(cand.get("text")), 1200))
+                add(truncate(str(cand.get("text")), 1200).replace("```", "` ` `"))
                 add("```")
             add("")
             add("</details>")

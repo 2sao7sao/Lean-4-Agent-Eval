@@ -274,6 +274,8 @@ JSONL，一行一个 task；也可用 JSON 数组。`task_id` 必须唯一。
 | `forbidden.native_decide` | warning / error | 编译器信任扩展；4.35.0 生成 `<thm>._native.native_decide.ax_*` 公理 |
 | `forbidden.unsafe` / `.partial` / `.implemented_by` | warning / error | 绕过完整性/终止性检查或替换实现 |
 | `forbidden.extern` | warning / error | `@[extern] opaque` 外部实现，属信任扩展 |
+| `forbidden.eval_exec` | error / warning（lenient） | `#eval/run_cmd/run_elab/#exit` 会在编译期执行代码或提前退出；正式评估还必须在容器/bwrap 中运行 |
+| `forbidden.code_shaping` | error / error | `notation/infix/macro/syntax/elab/instance` 等命令会改写 token/实例语义，使文本级 statement 比较失效（v1 直接禁止最终提交使用） |
 | `statement.match` | error / error | 候选声明归一化后必须等于 task statement |
 | `statement.theorem_present` | error / error | 候选里必须能找到 `theorem_name` |
 | `imports.allowed` | warning / error | 只允许配置白名单内的 import |
@@ -281,18 +283,26 @@ JSONL，一行一个 task；也可用 JSON 数组。`task_id` 必须唯一。
 
 ### 5.2 Lean 内核验证（真实编译，v1 已实现）
 
-验证单元：
+验证采用**两文件、分离审计**（防止候选伪造审计输出）：
 
 ```lean
+-- Candidate.lean：只编译候选模块
 import Init                 -- 全局 + 任务 + 候选自带的 import（去重、白名单校验）
 <候选证明（去掉 import 行）>
+```
+
+```lean
+-- Audit.lean：可信审计文件，导入候选模块后审计；候选代码不在此重放
+import Candidate
 #check @demo_thm           -- 证据：打印类型
 #print axioms demo_thm     -- 证据：公理集合
 ```
 
 执行方式（Lean 4.35.0 实测行为）：
 
-- 命令：`lean --json TaskVerify.lean`，在临时目录执行；超时走进程组 kill；可选 `RLIMIT_CPU/RLIMIT_AS`。
+- 命令：`lean --json -o Candidate.olean Candidate.lean` 编译候选模块；随后在临时目录内（`LEAN_PATH=临时目录`）运行 `lean --json Audit.lean` 做审计。超时走进程组 kill；可选 `RLIMIT_CPU/RLIMIT_AS`。
+- 为什么分离：早期版本把审计命令追加在候选文件末尾，候选可以用 `#print axioms clean` 等输出抢先伪造「无公理」结论（评审 P0，见 docs/07）。分离后候选的任何输出都不参与公理审计。
+- **候选编译 = 执行代码**：`#eval` 等命令会在编译期执行 IO。静态审计默认拒绝 `#eval/run_cmd/run_elab/#exit`；正式评估必须在容器/bwrap 中运行，不能只靠临时目录。
 - **诊断在 stdout**（不是 stderr）；`--json` 每行一个 JSON：`{"severity": "error|warning|information", "data": "...", "pos": {...}, "kind": "..."}`。
 - 退出码：无 error 为 0；有 error 为 1；仅有 warning（如 sorry）仍为 0——**所以不能只看退出码**。
 - `#print axioms` 输出：
@@ -407,7 +417,7 @@ CI 集成：
     python -m lean_eval run \\
       --tasks eval/tasks.jsonl --traces eval/traces \\
       --mode lean --out reports/ci --quiet
-  # 退出码：0=全部通过；2=有未通过/缺 trace；1=配置/用法错误
+  # 退出码：0=全部通过；2=有未通过/缺 trace（argparse 用法错误也是 2）；1=评估器内部配置/文件错误
 ```
 
 建议：`--fail-under 0.95 --allow-missing-traces` 适合过渡期；正式验收用默认（100% + 覆盖率 100%）。
@@ -421,10 +431,13 @@ CI 集成：
 | 改题 / 弱化命题 | `statement.match`（文本归一化比较） | 文本比较弱于 comparator 的类型级比较 | 升级 `lake comparator`；statement digest + revision |
 | `sorry` / `admit` | 静态扫描 + `sorryAx` 公理审计 | 无 | 双检查已足够 |
 | 自定义 `axiom` | 静态扫描 + `#print axioms` 白名单 | 无（kernel 会记录依赖） | 同上 |
+| 语法/实例劫持（notation/macro/instance） | `forbidden.code_shaping` 显式拒绝 | 文本级 statement 比较无法覆盖所有语义改写 | 升级 comparator 做类型级比较；题目侧禁止定义 hole |
 | `native_decide` | 静态扫描 + 生成公理不在白名单 | 公理名随版本变化 → 用"白名单外全拒"而非硬编码 | 生产建议直接禁止 |
 | `unsafe` / `partial` / `implemented_by` / `extern` | 关键词扫描 | 关键词扫描可被花式调用绕过（如通过宏生成） | strict 模式 + `lake check` 独立重放 |
 | import 篡改 / 私有依赖 | import 白名单 | 静态检查无法验证模块内容 | 固定 `lake-manifest`，依赖只读/从可信缓存构建 |
-| `#exit` 提前终止编译 | 审计命令在候选之后，`#exit` 会导致无 `#print axioms` 输出 → 门禁失败 | 无 | 可加静态扫描（warning） |
+| `#exit` 提前终止编译 | 静态 `forbidden.eval_exec` 直接拒绝；即使绕过，候选模块缺失定理会让审计失败 | 无 | 容器化 + 只读挂载 |
+| 伪造 `#print axioms` 输出 | **独立审计文件**：候选不重放，审计只解析 Audit.lean 的输出 | 无（评审 P0 已修复并加回归测试） | 保持审计文件可信、禁止候选参与审计 |
+| 编译期执行 IO / 子进程 | 静态 `forbidden.eval_exec` + 文档明确「编译=执行代码」；正式评估容器化 | 若配置放宽静态检查，恶意代码可在宿主机执行 | bwrap/容器 + 禁网 + 只读挂载；不要用 `--inadvisably-no-sandbox` 处理不可信输入 |
 | 资源耗尽 | 进程组超时 + `RLIMIT_CPU/AS` + 输出截断 | 恶意代码可能拖慢共享机器 | 每次评估独立容器；限制 CPU/内存/磁盘 |
 | trace 伪造 / 事后编辑 | trace sha256 进证书 | 无法证明 trace 来自真实运行 | agent 侧签名 trace；日志只追加；跨系统对账 |
 | 缓存污染 / 工具链漏洞 | 证书记录 Lean commit；固定 manifest | 依赖 Lean 版本安全 | 定期升级；nanoda 第二内核；CI 只读挂载 |
@@ -434,7 +447,8 @@ CI 集成：
 
 - **Lean 内核 + 工具链版本**：结论的可信度不超过工具链本身；
 - **评估器代码**：检查器逻辑一旦被改，所有历史证书失效 → 证书记录 `harness_version` + config hash；
-- **task/trace 来源**：证书能证明"输入未被篡改"，不能证明"输入是真实运行产生的"（需要 agent 侧签名/日志）。
+- **task/trace 来源**：证书能证明"输入未被篡改"，不能证明"输入是真实运行产生的"（需要 agent 侧签名/日志）；
+- **候选代码执行**：Lean 编译候选 = 执行候选代码（`#eval` 等）；v1 用静态禁用 + 超时/rlimit 降低风险，生产环境必须容器隔离。
 
 ---
 
@@ -513,13 +527,15 @@ Lean 内核 demo（5 任务 / 16 trace，`--config examples/configs/default.json
 
 ## 12. 已知限制
 
-1. **v1 的 statement 比较是文本级**：能防"明显改题"，但不如 `lake comparator` 的内核类型比较严格；生产验收建议升级 comparator。
+1. **v1 的 statement 比较仍是文本/记号级**：已统一等价记号（`≤`/`<=`、`→`/`->`）并忽略空白，但不如 `lake comparator` 的内核类型比较严格；生产验收建议升级 comparator。
 2. **未内置 Mathlib 依赖**：demo 只用 Lean core（`Init`）；真实任务需要 `lake` 项目 + `lake exe cache get` + 固定 manifest，v0.2 提供。
 3. **static 模式不等于内核验证**：报告会显式标注 `trust=static`，不能对外宣称"形式化验证通过"。
-4. **单机串行执行**：无容器隔离（v1 用临时目录 + 超时/rlimit）；不可信代码的正式评估必须进容器/bwrap。
+4. **无容器隔离（v1）**：临时目录 + 超时/rlimit 不构成安全边界；**Lean 编译候选 = 执行候选代码**（`#eval` 等）。v1 静态拒绝 `#eval/run_cmd/#exit`，但不可信输入的正式评估必须进容器/bwrap（这也是评审 P0 的整改结论）。
 5. **trace 真实性**：证书证明输入未被篡改，但不证明 trace 来自真实运行；需要 agent 侧签名/日志闭环。
 6. **规则无法表达语义正确性**：产物"质量"类判断只能作为 warning/info，不能进硬门禁（否则评估器自己就变成"不可信 judge"）。
 7. **工具链漂移**：Lean commit、Mathlib 版本、公理名都会变；证书必须记录版本，升级后需重放回归。
+8. **artifact 读取受限于可信根目录**：只允许 `trace.base_dir`、`artifacts_root`、cwd 之内的路径，路径穿越会被拒绝（评审 P1 整改）。
+9. **证书绑定候选与门禁证据**：`candidate_hash`/`checks_hash`/`lean_file_hash` 已纳入 `results_hash`，换证明会换证书（评审 P1 整改）。
 
 ---
 

@@ -31,7 +31,7 @@ def _resolve(path_pattern: str, trace: Trace, cfg: dict[str, Any]) -> list[Path]
     roots.append(trace.base_dir)
     roots.append(Path.cwd())
     if Path(path_pattern).is_absolute():
-        return sorted(Path().glob(path_pattern)) if False else _safe_glob(Path(path_pattern).as_posix())
+        return _safe_glob(Path(path_pattern).as_posix())
     found: list[Path] = []
     for root in roots:
         pattern = (root / path_pattern).as_posix()

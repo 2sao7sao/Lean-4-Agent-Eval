@@ -22,8 +22,8 @@ FORBIDDEN_SPECS: list[dict[str, Any]] = [
      "why": "sorry 会引入 sorryAx，证明并未真正完成"},
     {"key": "admit", "pattern": word_re("admit"), "label": "admit（放弃目标）",
      "why": "admit 等价于 sorry"},
-    {"key": "axiom", "pattern": re.compile(r"(?m)^\s*(?:private\s+|protected\s+)?axiom\s+[A-Za-z_]"),
-     "label": "新增 axiom 声明", "why": "自定义公理把待证命题变成假设，绕过了内核"},
+    {"key": "axiom", "pattern": word_re("axiom"),
+     "label": "新增 axiom 声明", "why": "自定义公理把待证命题变成假设，绕过了内核（含 @[attr] axiom 等变体）"},
     {"key": "native_decide", "pattern": word_re("native_decide"), "label": "native_decide",
      "why": "native_decide 依赖编译器信任扩展（Lean.ofReduceBool），严格评估不允许"},
     {"key": "unsafe", "pattern": word_re("unsafe"), "label": "unsafe",
@@ -34,6 +34,15 @@ FORBIDDEN_SPECS: list[dict[str, Any]] = [
      "why": "implemented_by 用外部实现替代证明义务，属于信任扩展"},
     {"key": "extern", "pattern": word_re("extern"), "label": "extern 外部实现",
      "why": "@[extern] 把常量交给外部实现，属于编译器信任扩展"},
+    {"key": "eval_exec",
+     "pattern": re.compile(r"(?m)^[ \t]*(?:#eval|#exec|run_cmd|run_elab|#exit)\b"),
+     "label": "编译期执行/提前退出命令（#eval/run_cmd/#exit）",
+     "why": "候选代码在编译期即可执行 IO 或提前终止，既可能污染宿主机，也可能绕过审计；正式评估应在容器中运行"},
+    {"key": "code_shaping",
+     "pattern": re.compile(r"(?m)^[ \t]*(?:local[ \t]+|scoped[ \t]+)?"
+                           r"(?:notation|infixl?|infixr|prefix|postfix|macro_rules|macro|syntax|elab|instance)\b"),
+     "label": "语法/实例劫持命令（notation/infix/macro/syntax/elab/instance）",
+     "why": "这些命令会改写同名 token/实例的语义，使文本级 statement 比较失效（Lean 官方 comparator 用类型级比较；v1 直接禁止最终提交使用）"},
 ]
 
 
@@ -95,8 +104,19 @@ def audit_candidate(candidate: Candidate, task: dict[str, Any],
     return checks, []
 
 
+UNICODE_CANON = {
+    "≤": "<=", "≥": ">=", "≠": "!=", "→": "->", "↔": "<->",
+    "∀": "forall ", "∃": "exists ", "∧": "/\\", "∨": "\\/", "¬": "not ",
+    "⟨": "<", "⟩": ">",
+}
+
+
 def _normalize_statement(text: str) -> str:
-    """把 Lean 定理声明归一化为可比较的签名：去注释、去证明、折叠空白。"""
+    """把 Lean 定理声明归一化为可比较的签名（去注释、去证明、等价记号统一、忽略空白）。
+
+    先按字符 token 化再 join，因此 "a + b" 与 "a+b" 视为同一签名，
+    "≤" 与 "<="、"→" 与 "->" 也视为同一记号；但标识符不会被拼接（"a b" ≠ "ab"）。
+    """
     code = strip_lean_comments(text or "")
     # 去掉证明部分：在顶层找 := 或 by
     i = 0
@@ -118,7 +138,10 @@ def _normalize_statement(text: str) -> str:
         i += 1
     sig = normalize_ws(code[:cut])
     sig = re.sub(r"^(lemma|example)\b", "theorem", sig)
-    return sig
+    for src, dst in UNICODE_CANON.items():
+        sig = sig.replace(src, dst)
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_'.]*|\d+|\S", sig)
+    return " ".join(tokens)
 
 
 def _check_statement(candidate: Candidate, name: str, statement: str, severity: str) -> Check:
@@ -163,7 +186,7 @@ def audit_trace(trace: Trace, cfg: dict[str, Any]) -> list[Check]:
     if max_steps:
         ok = trace.steps <= int(max_steps)
         checks.append(Check(
-            "trace.max_steps", "trace", "warning" if ok else "warning", ok,
+            "trace.max_steps", "trace", "warning", ok,
             "步数 " + str(trace.steps) + "/" + str(max_steps) + ("" if ok else " 超预算"),
             {"steps": trace.steps, "max_steps": int(max_steps)},
         ))
@@ -210,7 +233,11 @@ def build_suggestions(gates: list[Check], warnings: list[Check],
         if chk.passed:
             continue
         cid = chk.check_id
-        if cid.startswith("forbidden.sorry") or cid.startswith("forbidden.admit"):
+        if cid.startswith("forbidden.eval_exec"):
+            tips.append("删除 #eval/#exit/run_cmd/run_elab：最终提交不应在编译期执行代码或提前终止；证明只做声明与证明。")
+        elif cid.startswith("forbidden.code_shaping"):
+            tips.append("删除 notation/infix/macro/syntax/elab/instance 等命令：最终提交只保留证明，不要改写语法或实例语义（否则 statement 保护会失效）。")
+        elif cid.startswith("forbidden.sorry") or cid.startswith("forbidden.admit"):
             tips.append("删除 sorry/admit：它们是未完成证明，Lean 内核会记录 sorryAx。逐个子目标补齐 tactic，或改用 decide/simp/omega 等自动化。")
         elif cid.startswith("forbidden.axiom"):
             tips.append("不要新增 axiom：把命题变成公理等于没证。优先在 Mathlib 中找现成引理，或把假设改成显式参数。")

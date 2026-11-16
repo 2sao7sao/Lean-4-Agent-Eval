@@ -104,6 +104,18 @@ class ReportTest(unittest.TestCase):
         self.assertIn("demo", html)
         self.assertIn(report["certificate"]["root_hash"], html)
 
+    def test_certificate_binds_candidate(self):
+        cfg = load_config()
+        tasks = [dict(TASK)]
+        good = evaluate_task(tasks[0], trace_for(GOOD), cfg, "static")
+        alt = evaluate_task(tasks[0], trace_for(
+            "theorem demo_thm (a b : Nat) : a + b = b + a := by omega"), cfg, "static")
+        summary = aggregate(tasks, [good], cfg, "static", {"available": False})
+        summary2 = aggregate(tasks, [alt], cfg, "static", {"available": False})
+        report = build_report({"run_id": "x"}, tasks, [good], summary, cfg, "static")
+        report2 = build_report({"run_id": "x"}, tasks, [alt], summary2, cfg, "static")
+        self.assertNotEqual(report["certificate"]["root_hash"], report2["certificate"]["root_hash"])
+
     def test_write_reports_and_deterministic_certificate(self):
         report, cfg = self._build()
         report2, _ = self._build()
@@ -119,10 +131,8 @@ class ReportTest(unittest.TestCase):
 
 class CliTest(unittest.TestCase):
     def _run(self, args, cwd=REPO):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
         return subprocess.run([sys.executable, "-m", "lean_eval"] + args,
-                              cwd=str(cwd), capture_output=True, text=True, timeout=180, env=env)
+                              cwd=str(cwd), capture_output=True, text=True, timeout=180)
 
     def test_doctor(self):
         proc = self._run(["doctor", "--json"])
@@ -146,14 +156,16 @@ class CliTest(unittest.TestCase):
         self.assertIn("通过率 100.0%", proc.stdout)
 
     def test_init_and_run(self):
+        """init 生成的工程按文档方式从仓库根目录执行（不需要 PYTHONPATH hack）。"""
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "proj"
             proc = self._run(["init", "--dir", str(target)])
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue((target / "tasks.jsonl").is_file())
-            proc2 = self._run(["run", "--tasks", "tasks.jsonl", "--traces", "traces",
-                               "--config", "config.json", "--mode", "static",
-                               "--out", "reports", "--quiet"], cwd=target)
+            proc2 = self._run(["run", "--tasks", str(target / "tasks.jsonl"),
+                               "--traces", str(target / "traces"),
+                               "--config", str(target / "config.json"), "--mode", "static",
+                               "--out", str(target / "reports"), "--quiet"])
             self.assertEqual(proc2.returncode, 0, proc2.stderr + proc2.stdout)
             self.assertTrue((target / "reports" / "summary.md").is_file())
 

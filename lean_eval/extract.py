@@ -103,24 +103,42 @@ def _tool_message_candidates(trace: Trace) -> list[Candidate]:
     return out
 
 
-def _artifact_candidates(trace: Trace, limit_bytes: int = 2_000_000) -> list[Candidate]:
+def _artifact_candidates(trace: Trace, cfg: dict[str, Any] | None = None,
+                         limit_bytes: int = 2_000_000) -> list[Candidate]:
+    """读取 final.artifacts 指向的文件；只在受信根目录内解析，防止路径穿越读取任意文件。"""
+    roots: list[Path] = []
+    if cfg and cfg.get("artifacts_root"):
+        roots.append(Path(str(cfg["artifacts_root"])))
+    roots.append(trace.base_dir)
+    roots.append(Path.cwd())
+    resolved_roots = []
+    for r in roots:
+        try:
+            resolved_roots.append(r.resolve())
+        except OSError:
+            continue
     out: list[Candidate] = []
     for rel in trace.artifacts:
         p = Path(rel)
-        if not p.is_absolute():
-            p = trace.base_dir / rel
-        try:
-            if p.is_file() and p.stat().st_size <= limit_bytes:
-                text = p.read_text(encoding="utf-8", errors="replace")
+        candidates = [p] if p.is_absolute() else [root / rel for root in roots]
+        for cand in candidates:
+            try:
+                if not cand.is_file() or cand.stat().st_size > limit_bytes:
+                    continue
+                resolved = cand.resolve()
+                if not any(resolved.is_relative_to(root) for root in resolved_roots):
+                    continue  # 拒绝 trace 目录/artifacts_root 之外的路径
+                text = cand.read_text(encoding="utf-8", errors="replace")
                 if looks_like_lean(text):
-                    out.append(_candidate(text, f"artifact:{rel}", -1, True, path=str(p)))
-        except OSError:
-            continue
+                    out.append(_candidate(text, f"artifact:{rel}", -1, True, path=str(cand)))
+                    break
+            except OSError:
+                continue
     return out
 
 
 def collect_candidates(trace: Trace, task: dict[str, Any] | None = None,
-                       max_messages: int = 20) -> list[Candidate]:
+                       max_messages: int = 20, cfg: dict[str, Any] | None = None) -> list[Candidate]:
     """按优先级收集候选 Lean 证明（去重）。"""
     cands: list[Candidate] = []
 
@@ -153,7 +171,7 @@ def collect_candidates(trace: Trace, task: dict[str, Any] | None = None,
             cands.append(_candidate(msg.content, f"assistant_message[{idx}].text", idx, False))
 
     cands.extend(_tool_message_candidates(trace))
-    cands.extend(_artifact_candidates(trace))
+    cands.extend(_artifact_candidates(trace, cfg))
     return _dedup(cands)
 
 
