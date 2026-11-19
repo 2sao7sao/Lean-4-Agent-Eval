@@ -270,7 +270,7 @@
 
 ## 7. 如何用本仓库的评估脚本检验自己的证明
 
-> 状态说明：`lean_eval/` 评估器已就绪（v0.1，Lean 4.35.0 实测，58 个测试通过）。本节命令均已在本仓库验证；完整设计见 [docs/04-eval-blueprint.md](04-eval-blueprint.md)。
+> 状态说明：`lean_eval/` 评估器已就绪（v0.1，Lean 4.35.0 实测，71 个测试通过）。本节命令均已在本仓库验证；完整设计见 [docs/04-eval-blueprint.md](04-eval-blueprint.md)，需求形式化见 [docs/08-formalization-pipeline.md](08-formalization-pipeline.md)。
 
 **评估器的预期工作流（概念层）**
 1. 接收待检 `.lean` 文件（以及原始题目的 statement）；

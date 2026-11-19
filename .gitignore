@@ -5,3 +5,4 @@ reports/
 leanenv/.lake/
 leanenv/install.log
 .DS_Store
+formalized/

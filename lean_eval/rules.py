@@ -21,6 +21,87 @@ from .util import dotget, truncate
 
 DEFAULT_SEVERITY = "error"
 
+# 命题组合子：把多个原子谓词组合成 ∧ / ∨ / ¬（类 Lean 的命题逻辑层）
+COMPOSITE_TYPES = {"all_of", "any_of", "not"}
+
+_JSON_TYPES = {
+    "object": dict,
+    "array": list,
+    "string": str,
+    "number": (int, float),
+    "integer": int,
+    "boolean": bool,
+    "null": type(None),
+}
+
+
+def validate_json_schema(value: Any, schema: Any, path: str = "$") -> list[str]:
+    """校验 JSON 值是否满足 schema 子集（type/required/properties/items/enum/长度/数值/pattern）。
+
+    只实现评估需要的稳定子集，避免引入第三方 jsonschema 依赖；未知关键字被忽略。
+    """
+    errors: list[str] = []
+    if not isinstance(schema, dict):
+        return [path + ": schema 必须是对象"]
+    declared = schema.get("type")
+    if declared:
+        types = declared if isinstance(declared, list) else [declared]
+        ok = False
+        for typ in types:
+            py_type = _JSON_TYPES.get(str(typ))
+            if py_type is None:
+                continue
+            if isinstance(value, py_type):
+                if str(typ) in ("number", "integer") and isinstance(value, bool):
+                    continue
+                ok = True
+                break
+        if not ok:
+            errors.append(path + ": 期望类型 " + str(declared) + "，实际 " + type(value).__name__)
+            return errors
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(path + ": 值不在 enum " + repr(schema["enum"]))
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < int(schema["minLength"]):
+            errors.append(path + ": 字符串长度小于 " + str(schema["minLength"]))
+        if "maxLength" in schema and len(value) > int(schema["maxLength"]):
+            errors.append(path + ": 字符串长度大于 " + str(schema["maxLength"]))
+        if "pattern" in schema:
+            try:
+                if re.search(str(schema["pattern"]), value) is None:
+                    errors.append(path + ": 不匹配 pattern " + str(schema["pattern"]))
+            except re.error as exc:
+                errors.append(path + ": pattern 非法: " + str(exc))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errors.append(path + ": 小于 minimum " + str(schema["minimum"]))
+        if "maximum" in schema and value > schema["maximum"]:
+            errors.append(path + ": 大于 maximum " + str(schema["maximum"]))
+    if isinstance(value, dict):
+        if not isinstance(schema.get("required", []), list):
+            errors.append(path + ": required 必须是数组")
+        for key in schema.get("required") or []:
+            if key not in value:
+                errors.append(path + ": 缺少必需字段 " + str(key))
+        properties = schema.get("properties") or {}
+        if isinstance(properties, dict):
+            for key, subschema in properties.items():
+                if key in value:
+                    errors.extend(validate_json_schema(value[key], subschema, path + "." + str(key)))
+        if schema.get("additionalProperties") is False and isinstance(properties, dict):
+            extra = [k for k in value if k not in properties]
+            if extra:
+                errors.append(path + ": 出现未声明字段 " + ", ".join(map(str, extra[:5])))
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < int(schema["minItems"]):
+            errors.append(path + ": 数组长度小于 " + str(schema["minItems"]))
+        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
+            errors.append(path + ": 数组长度大于 " + str(schema["maxItems"]))
+        if "items" in schema:
+            for i, item in enumerate(value):
+                errors.extend(validate_json_schema(item, schema["items"], path + "[" + str(i) + "]"))
+    return errors
+
 
 def _resolve(path_pattern: str, trace: Trace, cfg: dict[str, Any]) -> list[Path]:
     """在多个可能的根目录下解析规则里写的路径，返回 glob 结果。"""
@@ -202,6 +283,67 @@ def _dispatch(rtype: str, rule: dict[str, Any], idx: int, trace: Trace,
                     failed += 1
         return _check(rule, idx, failed == 0, _fail_message(rule, "存在 " + str(failed) + " 次工具调用失败"),
                       {"failed_tool_calls": failed})
+
+    if rtype in COMPOSITE_TYPES:
+        inner = rule.get("rules") or []
+        if not isinstance(inner, list) or not inner:
+            return _check(rule, idx, False, _fail_message(rule, "组合子规则为空"), {"type": rtype})
+        if rtype == "not":
+            if len(inner) != 1:
+                return _check(rule, idx, False, _fail_message(rule, "not 组合子必须恰好包含 1 条子规则"), {"n": len(inner)})
+            child = run_rules(inner, trace, task, cfg)[0]
+            return _check(rule, idx, not child.passed, _fail_message(rule, "not 组合子失败: " + child.message),
+                          {"children": [child.to_dict()]})
+        children = run_rules(inner, trace, task, cfg)
+        failed = [c for c in children if not c.passed]
+        if rtype == "all_of":
+            passed = not failed
+            default = "all_of 未全部满足，失败项: " + ", ".join(c.check_id for c in failed)
+        else:
+            passed = len(failed) < len(children)
+            default = "any_of 无任何子规则满足"
+        return _check(rule, idx, passed, _fail_message(rule, default),
+                      {"children": [c.to_dict() for c in children], "failed": [c.check_id for c in failed]})
+
+    if rtype == "json_schema":
+        path = str(rule.get("path") or "")
+        hits = _resolve(path, trace, cfg)
+        if not hits:
+            return _check(rule, idx, False, _fail_message(rule, "找不到 artifact: " + path), {"path": path})
+        try:
+            obj = json.loads(Path(hits[0]).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            return _check(rule, idx, False, _fail_message(rule, "artifact 不是合法 JSON: " + str(exc)), {"path": path})
+        schema = rule.get("schema") or {}
+        errors = validate_json_schema(obj, schema)
+        return _check(rule, idx, not errors,
+                      _fail_message(rule, "JSON Schema 校验失败: " + "; ".join(errors[:3])),
+                      {"artifact": str(hits[0]), "errors": errors[:10]})
+
+    if rtype == "artifact_count":
+        pattern = str(rule.get("pattern") or rule.get("path") or "")
+        hits = _resolve(pattern, trace, cfg)
+        minimum = rule.get("min")
+        maximum = rule.get("max")
+        n = len(hits)
+        ok = (minimum is None or n >= int(minimum)) and (maximum is None or n <= int(maximum))
+        return _check(rule, idx, ok,
+                      _fail_message(rule, "artifact 数量 " + str(n) + " 不在 [" + str(minimum) + ", " + str(maximum) + "] 内"),
+                      {"pattern": pattern, "count": n, "min": minimum, "max": maximum,
+                       "matches": [str(p) for p in hits[:10]]})
+
+    if rtype == "file_size_between":
+        path = str(rule.get("path") or "")
+        hits = _resolve(path, trace, cfg)
+        if not hits:
+            return _check(rule, idx, False, _fail_message(rule, "缺少文件: " + path), {"path": path})
+        size = Path(hits[0]).stat().st_size
+        minimum = int(rule.get("min_bytes") or 0)
+        maximum = rule.get("max_bytes")
+        ok = size >= minimum and (maximum is None or size <= int(maximum))
+        return _check(rule, idx, ok,
+                      _fail_message(rule, "文件大小 " + str(size) + " 不在允许范围内"),
+                      {"path": str(hits[0]), "bytes": size, "min_bytes": minimum, "max_bytes": maximum})
 
     if rtype == "trace_metadata_equals":
         path = str(rule.get("path") or "")

@@ -23,7 +23,9 @@ from typing import Any
 
 from . import __version__
 from .config import PROFILES, load_config
+from .formalize import formalize as run_formalize
 from .lean_runner import doctor as lean_doctor
+from .requirements import load_requirement as load_requirement_file
 from .models import Check, TaskEval
 from .report import build_report, console_summary, write_reports
 from .score import aggregate, evaluate_task
@@ -74,6 +76,17 @@ def build_parser() -> Any:
     check.add_argument("--imports", nargs="*", default=[], help="额外 import")
     check.add_argument("--json", action="store_true", help="输出 JSON")
     _add_config_args(check)
+
+    formalize = sub.add_parser("formalize", help="把业务需求编译成可评估 task，并验证 spec 本身（lint/样本/变异）")
+    formalize.add_argument("--requirements", required=True, help="需求文件（JSON，或含 json 代码块的 Markdown）")
+    formalize.add_argument("--out", help="输出目录（默认 formalized/<requirement_id>）")
+    formalize.add_argument("--no-validate", action="store_true", help="跳过正/负样本验证")
+    formalize.add_argument("--no-mutation", action="store_true", help="跳过变异测试")
+    formalize.add_argument("--allow-uncovered", action="store_true", help="允许部分 error 条款没有定向变异")
+    formalize.add_argument("--keep-work", action="store_true", help="保留变异沙箱（调试用）")
+    formalize.add_argument("--json", action="store_true", help="输出 spec 证书 JSON")
+    formalize.add_argument("--quiet", action="store_true", help="保留参数（formalize 总是打印结论摘要）")
+    _add_config_args(formalize)
 
     init = sub.add_parser("init", help="生成一个可运行的评估工程模板")
     init.add_argument("--dir", default="my_eval", help="目标目录")
@@ -201,6 +214,56 @@ def cmd_run(args: Any) -> int:
     else:
         ok = summary["verdict"] == "pass"
     return EXIT_OK if ok else EXIT_FAIL
+
+
+def cmd_formalize(args: Any) -> int:
+    cfg = _load_cfg(args)
+    req, _source = load_requirement_file(args.requirements)
+    out_dir = args.out or str(Path("formalized") / str(req.get("requirement_id") or "spec"))
+    result = run_formalize(
+        requirement_path=args.requirements,
+        cfg=cfg,
+        out_dir=out_dir,
+        mode=getattr(args, "mode", None),
+        validate=not args.no_validate,
+        mutation=not args.no_mutation,
+        allow_uncovered=args.allow_uncovered,
+        keep_work=args.keep_work,
+    )
+    cert = result.certificate
+    if args.json:
+        print(json.dumps(cert, ensure_ascii=False, indent=2))
+    else:
+        spec = result.spec
+        errors = [c for c in spec.clauses if c["severity"] == "error"]
+        print("需求: " + str(spec.requirement.get("requirement_id")) + " · " + str(spec.requirement.get("title")))
+        verdict_label = {"valid": "VALID（可评估）", "invalid": "INVALID（需修正 spec）",
+                         "unvalidated": "UNVALIDATED（仅编译/lint，未验证）"}.get(result.verdict, result.verdict)
+        print("结论: " + verdict_label + "   模式: " + result.mode)
+        print("条款: " + str(len(spec.clauses)) + "（error " + str(len(errors)) + "）"
+              + "   lint: " + str(len(spec.lint_errors())) + " error / "
+              + str(len(spec.lint_warnings())) + " warning"
+              + "   样本: good " + str(result.validation.get("good_count"))
+              + " / bad " + str(result.validation.get("bad_count"))
+              + "   mutation kill: " + str(result.mutation.get("kill_rate")))
+        failed = [
+            ("false_accept", len(result.validation.get("false_accepts") or [])),
+            ("false_reject", len(result.validation.get("false_rejects") or [])),
+            ("unkilled_mutant", len(result.mutation.get("unkilled") or [])),
+            ("uncovered_clause", len(result.mutation.get("uncovered_error_clauses") or [])),
+        ]
+        failed = [name + "=" + str(n) for name, n in failed if n]
+        if failed:
+            print("问题: " + ", ".join(failed))
+        for item in cert.get("issues") or []:
+            print("  - " + item)
+        for name in ("report", "certificate", "task", "config"):
+            if name in result.paths:
+                print("  " + name + ": " + result.paths[name])
+        print("下一步: python3 -m lean_eval run --tasks " + result.paths["task"]
+              + " --traces " + str(Path(out_dir) / "traces")
+              + " --config " + result.paths["config"] + " --quiet")
+    return EXIT_OK if result.valid else EXIT_FAIL
 
 
 def cmd_doctor(args: Any) -> int:
@@ -356,7 +419,8 @@ def cmd_init(args: Any) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {"run": cmd_run, "doctor": cmd_doctor, "check": cmd_check, "init": cmd_init}
+    handlers = {"run": cmd_run, "doctor": cmd_doctor, "check": cmd_check,
+                "init": cmd_init, "formalize": cmd_formalize}
     try:
         return handlers[args.command](args)
     except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:

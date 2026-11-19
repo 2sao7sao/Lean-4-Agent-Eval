@@ -11,6 +11,7 @@
 | 问题 | 答案 |
 | --- | --- |
 | 评估对象是什么 | agent 的一次执行轨迹（trace）：消息、工具调用、最终产物（Lean 证明 / 业务 artifact / final answer） |
+| 需求如何形式化 | 业务需求 → 原子条款（artifact/answer/process/proof/quality）→ 绑定检查器 → 正负样本 + 变异测试验证 spec 本身；见 `docs/08` |
 | 判定依据是什么 | **确定性检查器**：静态审计（sorry/axiom/statement/imports/工具策略）+ 可选 Lean 内核编译与公理审计 + 声明式业务规则 |
 | 什么是"通过" | 全部 **error 级硬门禁**通过；报告给出 `verified`、信任级别（kernel / static / unverified）与逐条证据 |
 | 如何防"作弊" | statement 逐字保护、`#print axioms` 白名单、sorryAx 检测、import 白名单、拒绝 native_decide/unsafe/extern、重复编译一致性、trace 哈希 |
@@ -49,6 +50,7 @@
 
 | Lean 概念 | 本评估器对应物 | 代码位置 |
 | --- | --- | --- |
+| 业务需求（自然语言） | 条款 clauses（可判定命题 + 证据 + 严重级） | `lean_eval/requirements.py`、`formalize.py` |
 | theorem statement（命题） | task spec（`lean.statement` / `rules`） | `lean_eval/tasks.py` |
 | proof term（证明项） | trace 中抽取的最终候选证明 / artifact | `lean_eval/extract.py` |
 | kernel（内核） | 静态审计 + Lean 编译 + 公理审计 + 规则引擎 | `lean_eval/checks.py`、`lean_runner.py`、`rules.py` |
@@ -96,11 +98,14 @@
 | `trace.py` | 读取任意格式 trace，归一化消息/工具调用/usage，计算输入哈希 | 只读转换；不参与判定 |
 | `extract.py` | 从 final、消息代码块、工具写入、artifact 中抽取候选证明（去重、按优先级） | 纯字符串规则，确定性 |
 | `checks.py` | 静态审计与修复建议 | 确定性；关键词扫描基于去注释后的代码 |
-| `rules.py` | 声明式业务规则（16 种） | 确定性；未知规则显式失败 |
+| `requirements.py` | 需求加载/规范化/编译成 task/lint（条款 → 检查器 + 证据 + 期望门禁） | 确定性；不可判定条款显式失败 |
+| `mutate.py` | 为每条条款生成定向反例（变异测试），验证检查器确实能拒绝坏 trace | 确定性；不修改原始 artifact（沙箱复制） |
+| `formalize.py` | 需求 → task → lint → 样本验证 → 变异 → spec 报告/证书 | 证书哈希绑定需求/task/验证/变异 |
+| `rules.py` | 声明式业务规则（19 种原子谓词 + `all_of/any_of/not` 组合子） | 确定性；未知规则显式失败 |
 | `lean_runner.py` | 组装验证单元、调用 Lean（超时/rlimit/临时目录）、解析 `--json` 诊断、公理审计、重复编译 | 依赖 Lean 内核；版本写进证据 |
 | `score.py` | 跑完整流水线、硬门禁判定、评分、聚合指标 | 判定逻辑集中、可审计 |
 | `report.py` | JSON/Markdown/HTML 报告 + 证书 | 证书哈希覆盖输入与结果 |
-| `cli.py` | run / doctor / check / init | 退出码 0/2/1，可进 CI |
+| `cli.py` | run / formalize / doctor / check / init | 退出码 0/2/1，可进 CI |
 
 数据流约束：
 
@@ -499,7 +504,7 @@ Lean 内核 demo（5 任务 / 16 trace，`--config examples/configs/default.json
 
 | 版本 | 内容 | 状态 |
 | --- | --- | --- |
-| v0.1（当前） | trace 归一化 + 静态审计 + Lean 4.35 内核 + 规则引擎 + JSON/MD/HTML 报告 + 证书 + CLI + 测试 | ✅ 已完成 |
+| v0.1（当前） | trace 归一化 + 静态审计 + Lean 4.35 内核 + 规则引擎 + **需求编译 formalize（lint/样本/变异/spec 证书）** + JSON/MD/HTML 报告 + 证书 + CLI + 测试 | ✅ 已完成 |
 | v0.2 | `lake comparator` 后端（Challenge/Solution + `permitted_axioms`）、容器化执行、批量 trace 服务 | 计划中 |
 | v0.3 | nanoda 第二内核、REPL 交互式验证、pass@k 看板、成本/延迟归因 | 计划中 |
 | v1.0 | 业务全覆盖：task 模板库、trace 签名、CI 门禁、回归基准、证书归档 | 计划中 |

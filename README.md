@@ -71,6 +71,41 @@ lean --version   # 期望 4.35.x
 
 ---
 
+## 2.5 从业务需求到可评估任务（formalize，核心）
+
+> 详细方法论见 [docs/08-formalization-pipeline.md](docs/08-formalization-pipeline.md)。一句话：**不要把"Lean 化"理解成"让业务方写 Lean 证明"；Lean 化的本质是可判定、可证伪、可复现。**
+
+常规任务（分镜、报表、客服、代码修复）这样变成可评估任务：
+
+```text
+业务需求（自然语言）
+  → 拆成原子条款（artifact / answer / process / proof / quality + 证据 + severity）
+  → 编译成 task（规则谓词 / Lean 命题）
+  → lint（模糊措辞、缺检查器、quality 当硬门禁 → 打回）
+  → 正负样本验证（good 必须过、bad 必须拒）
+  → 变异测试（每条 error 条款生成反例，检查器必须抓住）
+  → 冻结：task + 配置 + 标注 trace + spec 证书
+```
+
+一条命令完成编译与 spec 验证：
+
+```bash
+python3 -m lean_eval formalize \
+  --requirements examples/requirements/storyboard/requirement.json \
+  --config examples/configs/business.json \
+  --out formalized/storyboard
+```
+
+| 示例需求 | 类型 | formalize 结果 |
+| --- | --- | --- |
+| 短视频分镜（8 条 error + 1 条 warning） | 规则任务 | **VALID**，lint 0 error / 2 warning，变异 kill 8/8，spec 证书 root `4553949a…` |
+| 加法交换律（4 条 proof 条款） | Lean 任务 | **VALID**，kernel 模式，变异 kill 4/4，spec 证书 root `160c2a41…` |
+| 模糊需求（"尽量清晰美观/速度要快"） | 反例 | **INVALID**，lint 4 error（模糊措辞、缺检查器、quality 当硬门禁），exit 2 |
+
+产物：`task.jsonl`（可直接 `lean_eval run`）、`config.json`、`traces/01_good.jsonl`、`traces/02_bad.jsonl`、`spec_report.md`、`spec_certificate.json`。需求可以用 JSON，也可以用"Markdown 正文 + 一个 json 代码块"，业务方直接读改。
+
+---
+
 ## 3. 它如何判定（与 Lean 一一对应）
 
 | Lean 概念 | 本评估器 | 判定方式 |
@@ -84,7 +119,7 @@ lean --version   # 期望 4.35.x
 | compile error | 门禁失败 + 错误分类 | `lean --json` 诊断解析（`syntax/unknown_identifier/type_mismatch/tactic/timeout` 等） |
 | 证明证书 | certificate.json | 输入哈希 + 结果哈希 + 工具链版本 + 根哈希 |
 
-硬门禁（error 级）一览：`proof.present`、`statement.match`、`forbidden.sorry/admit/axiom`、`lean.compile`、`lean.axioms`、`rule.*`（按配置）、工具策略。详见 [docs/04-eval-blueprint.md](docs/04-eval-blueprint.md) `6。
+硬门禁（error 级）一览：`proof.present`、`statement.match`、`forbidden.sorry/admit/axiom`、`lean.compile`、`lean.axioms`、`rule.*`（按配置）、工具策略。详见 [docs/04-eval-blueprint.md](docs/04-eval-blueprint.md) 第 6 节。
 
 ---
 
@@ -97,11 +132,17 @@ lean4agent/
 │   ├── extract.py             # 候选证明抽取（final > 代码块 > 工具写入 > artifact）
 │   ├── checks.py              # 静态审计 + 修复建议
 │   ├── rules.py               # 声明式业务规则引擎（16 种）
+│   ├── requirements.py        # 业务需求 → 条款/命题/检查器绑定（+lint）
+│   ├── mutate.py              # spec 变异测试：为每条条款生成反例
+│   ├── formalize.py           # 需求 → task → 验证 → spec 证书 流水线
 │   ├── lean_runner.py         # Lean 内核后端（--json 诊断 / 超时 / 公理审计 / 重复编译）
 │   ├── score.py               # 硬门禁判定 + 评分 + 聚合指标
 │   ├── report.py              # JSON / Markdown / HTML 报告 + 证书
-│   └── cli.py                 # run / doctor / check / init
-├── examples/                  # 可运行的示例 task / trace / artifacts / config
+│   └── cli.py                 # run / formalize / check / doctor / init
+├── examples/
+│   ├── tasks/                 # 示例 task（Lean 命题 / 业务规则）
+│   ├── traces/                # 示例 trace（good / trap / alt）
+│   └── requirements/          # 业务需求（可被 formalize 编译成 task）
 ├── docs/
 │   ├── 00-overview.md         # 项目导览与交付清单
 │   ├── 01-lean4-primer.md     # Lean 4 入门（安装、核心概念、tactic、示例）
@@ -109,10 +150,12 @@ lean4agent/
 │   ├── 03-ecosystem-and-eval.md  # Lean 生态与自动评估方案调研（含 GitHub/benchmark/comparator）
 │   ├── 04-eval-blueprint.md   # 本评估器的设计说明与落地手册
 │   ├── 06-lean-toolchain.md   # Lean 工具链安装、退出码/诊断、CI 与排障
-│   └── 07-self-review.md      # 独立评审记录
+│   ├── 07-self-review.md      # 独立评审记录
+│   └── 08-formalization-pipeline.md  # 常规任务 → 类 Lean 可评估任务（方法论+案例）
 ├── tests/                     # 单元测试 + fake lean + 真实内核集成测试
 ├── scripts/                   # install_lean.sh / lean_smoke.sh / run_demo.sh
 ├── leanenv/                   # 真实 Lean 冒烟工程与实测记录（smoke_results.json）
+├── formalized/                # formalize 输出：可执行 task + spec 证书（gitignore）
 ├── reports/                   # 生成的报告（gitignore）
 └── pyproject.toml
 ```
@@ -124,7 +167,8 @@ lean4agent/
 | 你的目标 | 阅读顺序 | 预计时间 |
 | --- | --- | --- |
 | 完全零基础，想能写 Lean 证明 | `docs/01` → `docs/02`（W1-W2）→ 跟着 demo 改 `examples/tasks` | 2-3 天 |
-| 已会 Lean，想搭评估 | `docs/04` → `README` `6/`7 → 跑 demo → 接 trace | 半天 |
+| 业务/产品：想把需求变成可评估任务 | `docs/08` → `README` 2.5 → 跑 formalize demo | 1 小时 |
+| 已会 Lean/工程，想搭评估 | `docs/04` → `README` 6/7 → 跑 demo → 接 trace | 半天 |
 | 做技术选型/调研 | `docs/03`（benchmark / LLM prover / comparator / LeanEval 对比） | 1 小时 |
 | 维护环境 | `docs/06` + `scripts/install_lean.sh` | 30 分钟 |
 
@@ -188,6 +232,7 @@ python -m lean_eval run --tasks T --traces TR [--out DIR]   # 批量评估
 python -m lean_eval run ... --profile strict                # 严格模式（重复编译 + 信任扩展=error）
 python -m lean_eval run ... --mode static                   # 只做静态预检（秒级）
 python -m lean_eval run ... --fail-under 0.95 --allow-missing-traces   # CI 过渡阈值
+python -m lean_eval formalize --requirements req.json --out formalized/name   # 需求 → task + spec 证书
 python -m lean_eval check --file Solution.lean --statement "theorem t : 1 + 1 = 2"  # 单文件检查
 python -m lean_eval init --dir my_eval                      # 生成自己的评估工程
 python -m unittest discover -s tests -t . -v                # 跑测试
@@ -219,7 +264,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配（含 OpenAI content blocks）、候选抽取优先级、静态审计、statement 保护、规则引擎 16 种规则、fake lean（超时/错误/公理）、真实 Lean 集成（通过 + sorry 拒绝）、评分聚合、报告/证书确定性、CLI 端到端。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 71 个用例）。
 
 ---
 
@@ -228,7 +273,8 @@ python -m unittest discover -s tests -t . -v
 1. **trace 只作证据，不作判定依据**：判定全部来自确定性检查器。
 2. **最小可信基**：Python 标准库 + Lean 内核；LLM 只参与生成/修复，不参与裁决。
 3. **评分不改变判决**：`score` 只用于排序与改进，通过与否只看硬门禁。
-4. **信任分层**：`kernel` > `static` > `unverified`，报告中绝不混淆。
+4. **命题必须可证伪**：每条 error 条款都要有定向反例（变异）证明检查器能抓住；只有 good 样本的 spec 不算 valid（formalize 强制）。
+5. **信任分层**：`kernel` > `static` > `unverified`，报告中绝不混淆。
 5. **安全边界**：Lean 编译候选 = 执行候选代码。v1 静态拒绝 `#eval/run_cmd/#exit` 并只用临时目录 + 超时/rlimit，但这不构成隔离；**不可信输入的正式评估必须在容器/bwrap 中运行**。公理审计采用独立审计文件（候选无法伪造 `#print` 输出）。
 6. **已知限制**：v1 statement 为记号级比较（v0.2 升级 `lake comparator`）；单机串行；证书不证明 trace 来源真实性。完整列表见 `docs/04` §12。
 
@@ -243,6 +289,7 @@ python -m unittest discover -s tests -t . -v
 - [docs/04-eval-blueprint.md](docs/04-eval-blueprint.md)：评估方案设计（trace/task schema、检查器、评分、证书、防作弊、路线图）
 - [docs/06-lean-toolchain.md](docs/06-lean-toolchain.md)：工具链、诊断格式、CI/沙箱、排障
 - [docs/07-self-review.md](docs/07-self-review.md)：独立评审记录（P0/P1/P2 问题与整改）
+- [docs/08-formalization-pipeline.md](docs/08-formalization-pipeline.md)：常规任务如何转化为类 Lean 评估（四层模型、命题 DSL、Lean 转化模板、formalize 流水线、三个案例、治理与反模式）
 
 ---
 

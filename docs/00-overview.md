@@ -17,10 +17,11 @@
 | 6 周学习路径 + 资源清单 | `docs/02-learning-path.md`（320 行） | ✅ 完成，32 个外链核验（2026-11） |
 | Lean 生态与自动评估调研 | `docs/03-ecosystem-and-eval.md`（382 行） | ✅ 完成，含 GitHub/benchmark/comparator/LeanEval |
 | 评估方案设计 | `docs/04-eval-blueprint.md` | ✅ 完成（trace/task schema、门禁、评分、证书、防作弊、路线图） |
+| **常规任务 → 类 Lean 任务** | `docs/08-formalization-pipeline.md` + `lean_eval/formalize.py` | ✅ 完成（四层模型、命题 DSL、Lean 转化模板、lint/变异/spec 证书，含 3 个案例） |
 | Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
-| 评估器实现 | `lean_eval/`（11 个模块，无第三方依赖） | ✅ 完成（静态 + Lean 内核 + 规则 + 报告 + 证书） |
-| 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace） | ✅ 完成 |
-| 测试 | `tests/`（58 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量等对抗回归） | ✅ 全部通过 |
+| 评估器实现 | `lean_eval/`（15 个模块，无第三方依赖） | ✅ 完成（需求编译 + 静态审计 + Lean 内核 + 规则 + 变异 + 报告 + 证书） |
+| 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace + 3 个 requirement） | ✅ 完成 |
+| 测试 | `tests/`（71 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
 | 独立评审 | `docs/07-self-review.md` | ✅ 完成（P0/P1 已整改，见 docs/04 §8/§12 与 git log） |
 | 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
 
@@ -34,10 +35,17 @@
 - `lake comparator` / `lake check` 已内置（4.35.0），可做 statement 一致性 + 公理白名单 + 内核验证；macOS 需 `--inadvisably-no-sandbox` 仅本地开发（详见 `docs/03` `3.2/3.3`）。
 - 公理审计采用**候选模块 + 独立审计文件**（`import Candidate` 后 `#print axioms`），候选自身的 `#print/#eval` 输出无法伪造审计结论；候选编译期可执行 IO，故静态默认拒绝 `#eval/#exit`，正式评估必须在容器中运行。
 - demo 实测：Lean demo 5 任务/16 trace → 通过率 100%、内核验证 100%、pass@1 80%；trap（sorry/改题/加 axiom/编译错误/错误 tactic）全部被拒绝；业务 demo 2 任务/4 trace → bad trace 的缺 artifact/步数超限/禁止工具/工具失败/答案缺段全部被规则拒绝。
+- formalize 实测：分镜需求（9 条款）→ VALID，变异 kill 8/8；加法交换律（4 条 proof 条款）→ VALID（kernel 模式），变异 kill 4/4；模糊需求 → INVALID，lint 4 error。重复运行 spec 证书 root hash 一致。
 
 ---
 
 ## 3. 按角色阅读
+
+### 3.0 业务/产品：想把需求变成可评估任务
+
+1. `docs/08` 第 1-4 节（30 分钟）：四层模型、五类条款、判定器分层、Lean 适用边界。
+2. 跑 `README` 2.5 与 `examples/requirements/` 的 formalize demo，看 `spec_report.md`。
+3. 按 `docs/08` 第 2.2 节把需求拆成 clauses，交给平台编译；模糊需求先看第 8 节反例。
 
 ### 3.1 工程师：想学会 Lean / 看懂评估原理
 
@@ -48,11 +56,11 @@
 
 ### 3.2 平台/评估：想快速搭业务评估
 
-1. `docs/04`（1 小时）：先看 `0` TL;DR 和 `9` 快速通过工作流。
-2. 跑 README 的两个 demo，打开 `reports/demo-lean/dashboard.html`。
-3. 用 `python -m lean_eval init --dir my_eval` 生成模板，替换成自己的 task/trace。
-4. 接 trace：`docs/04` `3.2`（字段映射）、`3.4`（三步接入）。
-5. 接入 CI：`docs/04` `7`（退出码 + fail-under）。
+1. `docs/08` + `docs/04`（1-2 小时）：先看需求怎么变成命题（四层模型 / 命题 DSL / 变异测试），再看评估器判定。
+2. 跑 README 的 demo，打开 `reports/demo-lean/dashboard.html` 与 `formalized/*/spec_report.md`。
+3. 用 `python -m lean_eval formalize --requirements <需求>` 编译自己的需求，修 lint、补样本。
+4. 用编译出的 `task.jsonl` 跑 `lean_eval run`；接 trace：`docs/04` 第 3 节。
+5. 接入 CI：`docs/08` 第 10 节（两级门禁）+ `docs/04` 第 7 节（退出码）。
 
 ### 3.3 调研/选型：想知道 Lean 生态与业界方案
 
@@ -70,6 +78,7 @@
 
 ## 4. 评估器与 Lean 的对应关系（一句话版）
 
+- **需求编译** = 命题层：把业务需求拆成条款、绑定检查器、用变异测试证明检查器可证伪（`docs/08`）。
 - **task** = 命题：Lean 任务用 `lean.statement` 锁死；业务任务用可判定规则表达。
 - **trace** = 证明尝试轨迹：消息、工具调用、最终产物。
 - **检查器** = kernel：静态审计 + 真实 Lean 编译 + `#print axioms` 公理审计 + 规则引擎。
@@ -87,11 +96,14 @@
 2. **业务验收条件**：哪些是硬性要求（error）、哪些只是提示（warning）。例如"必须产出 mp4 且时长 15-30s""最终答案必须包含分镜表"。
 3. **如果有 Lean 证明任务**：题目 statement + 允许的 import（是否依赖 Mathlib）。
 
-拿到后按 `docs/04` `9` 五步走：形式化 → 接 trace → static 预检 → Lean 内核验证 → CI + 证书。
+拿到后按 `docs/08` 第 9 节 60 分钟流程：拆条款 → formalize（lint/样本/变异/证书）→ 用编译出的 task 跑 static 预检 → Lean 内核验证 → CI + 双证书。
 
 ---
 
 ## 6. FAQ
+
+**Q：一个常规任务（不是数学题）怎么转成 Lean 式评估？**
+A：不需要把它写成 Lean 证明。按 `docs/08` 拆成可判定条款（产物/答案/过程/证明/质量），绑定确定性检查器，再用 good/bad 样本与变异测试证明检查器能拒绝坏结果。只有真正需要数学保证的部分才用 Lean 内核。
 
 **Q：没装 Lean 能用吗？**
 A：能。`--mode static`（或默认 auto + 未安装 Lean）只做静态审计 + 规则检查，报告标注 `trust=static`，适合先跑通流程；正式验收需要 Lean 内核验证。
@@ -125,8 +137,10 @@ A：证书记录 Lean 版本与 commit；公理名（如 native_decide 生成公
 | `docs/04-eval-blueprint.md` | 评估方案设计与落地手册 |
 | `docs/06-lean-toolchain.md` | 工具链与环境 |
 | `docs/07-self-review.md` | 独立评审记录 |
+| `docs/08-formalization-pipeline.md` | 常规任务 → 类 Lean 可评估任务（方法论 + 案例） |
 | `lean_eval/` | 评估器实现 |
-| `examples/` | 示例 task/trace/config/artifacts |
+| `examples/` | 示例 task/trace/config/artifacts/requirements |
+| `formalized/` | formalize 输出的可执行 task 与 spec 证书（gitignore，运行时生成） |
 | `tests/` | 单元测试与集成测试 |
 | `scripts/` | 安装/冒烟/一键 demo 脚本 |
 | `leanenv/` | 真实 Lean 冒烟工程与实测 JSON |
