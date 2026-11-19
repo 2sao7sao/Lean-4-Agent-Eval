@@ -148,9 +148,10 @@ L3 评估结果 + 证书
 | --- | --- | --- |
 | `all_of` | 全部子命题成立 | `{"type":"all_of","rules":[{"type":"final_answer_contains","pattern":"## 分镜"},{"type":"final_answer_regex","pattern":"镜头|shot"}]}` |
 | `any_of` | 任一子命题成立 | `{"type":"any_of","rules":[...]}` |
-| `not` | 子命题不成立（恰好 1 个） | `{"type":"not","rules":[{"type":"forbidden_tools","names":["delete_file"]}]}` |
+| `not` | 子命题不成立（恰好 1 个） | `{"type":"not","rules":[{"type":"required_tools","names":["delete_file"]}]}`（= 禁止使用 delete_file） |
 
-> 组合子让业务条件可以嵌套表达，例如"必须有分镜表 **且**（视频时长合规 **或** 有明确降级说明）"。变异测试会针对组合子内部的原子谓词生成反例（当前实现取第一个可变异子句，文档 `7.4 说明限制）。
+> 组合子让业务条件可以嵌套表达，例如"必须有分镜表 **且**（视频时长合规 **或** 有明确降级说明）"。
+> 变异语义：`all_of` 对每个分支各生成 1 个变异（每个分支都必须能被单独杀死）；`any_of` 生成 1 个"同时破坏所有分支"的变异；`not` 需要"让子命题通过"的反向变异，v1 不生成（若是 error 条款会列为 uncovered → invalid）。
 
 ### 3.3 严重级别与证据契约
 
@@ -374,9 +375,13 @@ formalized/storyboard/
 | `lean_statement_incomplete` | error | statement 不是完整定理声明 | 写成 theorem <name> ... : <结论> |
 | `statement_name_mismatch` | warning | statement 里没有 theorem_name | 保持名字一致 |
 | `weak_regex` | warning | 正则过宽（`.*` 等） | 收窄模式 |
+| `weak_predicate` | error | 答案谓词过弱/正则对空串成立/单字符类（如 `[a-z]`） | 换成长度足够的具体文本或结构谓词 |
+| `combinator_branch_coverage` | warning | `any_of` 多分支难以逐分支定向验证 | 拆成独立条款 |
 | `missing_evidence` | warning | artifact/answer 条款没写 evidence | 补 evidence |
-| `no_good_samples` / `no_bad_samples` | warning | 缺正/负样本 | 补标注 trace |
+| `no_good_samples` / `no_bad_samples` | warning（`validate` 时升级为 error） | 缺正/负样本 | 补标注 trace |
 | `no_proof_clauses` | warning | 有 lean_contract 但没有 proof 条款 | 建议补 4 条标准 proof 条款 |
+
+> JSON Schema 未知关键字 fail-closed：schema 出现未支持关键字（如 `multipleOf`）会报 `invalid_check`，避免"写了但没生效"；formalize 验证阶段要求至少 1 条 bad trace（否则 `no_bad_traces` error）。
 
 ### 5.4 变异算子（spec 自身验证）
 
@@ -385,8 +390,9 @@ formalize 针对每条 error 条款生成"只破坏该条款"的反例，评估�
 | 条款检查器 | 生成的变异 | 期望失败门禁 |
 | --- | --- | --- |
 | `file_exists` | 删除产物文件 | `rule.<id>` |
+| `file_absent` | 创建本不该存在的文件 | `rule.<id>` |
 | `artifact_json_keys` | 删除必需 JSON 字段 | `rule.<id>` |
-| `json_schema` | 删除 required 字段 / 改错字段类型 | `rule.<id>` |
+| `json_schema` | 违反 const/enum/type/required/anyOf 等约束（尽量只破坏一处） | `rule.<id>` |
 | `file_contains` / `file_size_between` | 清空文件 | `rule.<id>` |
 | `artifact_count` / `artifacts_required` | 删除一个产物 | `rule.<id>` |
 | `artifact_ext` | 改产物扩展名 | `rule.<id>` |
@@ -395,7 +401,9 @@ formalize 针对每条 error 条款生成"只破坏该条款"的反例，评估�
 | `max_steps` / `max_tokens` / `max_duration_sec` | 超预算 | `rule.<id>` |
 | `required_tools` / `forbidden_tools` | 删必需调用 / 加禁止调用 | `rule.<id>` |
 | `no_error_tool_calls` | 制造工具失败 | `rule.<id>` |
-| `all_of` / `any_of` / `not` | 针对内部第一个可变异子谓词 | `rule.<id>` |
+| `all_of` | 每个分支各生成 1 个变异（分支级覆盖） | `rule.<id>` |
+| `any_of` | 1 个同时破坏所有分支的变异 | `rule.<id>` |
+| `not` | 不生成（需要反向变异），列为 uncovered | `rule.<id>` |
 | Lean `statement_equals` | 改写/弱化 statement | `statement.match` |
 | Lean `no_sorry` | 注入 `sorry` | `forbidden.sorry / lean.axioms` |
 | Lean `axioms_subset` | 引入自定义 axiom 并依赖 | `lean.axioms` |
@@ -404,21 +412,36 @@ formalize 针对每条 error 条款生成"只破坏该条款"的反例，评估�
 输出指标：
 - **targeted kill**：变异被拒绝且目标门禁失败 → 该条款真正有效；
 - **collateral kill**：被拒绝但是别的门禁拦住的 → 不能算覆盖（报告会标出）；
-- **unkilled**：变异竟然通过 → spec 过弱，verdict=invalid；
+- **unkilled**：error 条款的变异竟然通过 → spec 过弱，verdict=invalid（warning/info 条款只记录 `warning_unkilled`，不影响判决）；
 - **uncovered_error_clauses**：error 条款没有 targeted kill → spec 不完整（可用 `--allow-uncovered` 暂时放行，但证书会记录）。
+
+补充：
+- 若 bad 样本只被 config 级门禁拒绝（未命中任何条款），会写入 `validation.config_only_rejections` 并在证书中告警；
+- artifact 规则检查的是工作区文件（`artifacts_root` / trace 目录），不是 trace 里声明的 artifacts 列表；
+- JSON Schema 只支持白名单关键字，未知关键字在编译期就报错（fail-closed）。
 
 ### 5.5 verdict 判定
 
 spec 的结论有三种：`valid`（可评估）/ `invalid`（需修正）/ `unvalidated`（仅编译/lint，未做样本与变异验证）。只有同时满足以下条件才是 `valid`：
 
 1. lint 无 error；
-2. 所有 good trace 通过（无 false reject）；
-3. 所有 bad trace 被拒绝（无 false accept）；
-4. 每个 error 条款至少有一个 targeted kill（除非 `--allow-uncovered`）；
-5. 没有 unkilled 变异；
-6. Lean 任务必须在 `mode=lean` 且 Lean 可用下调出 proof 门禁。
+2. 至少 1 条 good 与 1 条 bad 标注样本（bad 缺失 → `no_bad_traces` error）；
+3. 所有 good trace 通过（无 false reject）；
+4. 所有 bad trace 被拒绝（无 false accept）；
+5. 每个 error 条款至少有一个 targeted kill（除非 `--allow-uncovered`）；
+6. 没有 error 条款的 unkilled 变异；
+7. Lean 任务必须在 `mode=lean` 且 Lean 可用下调出 proof 门禁。
 
 CLI 退出码：0=valid，2=invalid/unvalidated，1=用法/文件错误——可以直接作为"需求评审"的 CI 门禁。只做 lint 时（--no-validate --no-mutation）结论是 unvalidated，这是预期的中间态，不要当作可评估 spec 使用。
+
+### 5.6 两级门禁与配置一致性（评审 P1 整改）
+
+- **两级门禁**：`formalize` 产物 `task.jsonl` 带 `task.spec.verdict`；`lean_eval run` 默认拒绝 `invalid / unvalidated` 的 task，需显式 `--allow-unvalidated-spec` 才能执行。避免"坏 spec 的产物照样跑出 PASS"。
+- **配置一致性**：`formalize` 现在导出完整判定配置（`checks/lean/trace/scoring/rules/...`），而不是只导出 mode；证书记录 `evaluation_config_hash` 并纳入 root hash。这样"formalize 判坏、run 放行"的配置漂移会被发现。
+- **可复现证书**：root hash 绑定 requirement/task/clause/validation/mutation/overrides/config_hash/harness_version/mode/Lean 版本；同一需求内容放在不同目录重跑，root 不变（绝对路径只作为元数据，不进 root）。
+- **评审整改**：docs/09 的 P0/P1 问题（弱 `any_of` 分支、JSON Schema 未知关键字静默忽略、config 未导出、invalid spec 产物可执行、warning 条款误伤、`file_absent` 无变异）已在 v0.1.x 修复，并补了回归测试（`tests/test_formalize.py`）。
+- **v1 变异限制**：`any_of` 只能整组变异（无法逐分支验证）；`not` 不做变异（会显式 uncovered）；弱谓词只能靠 lint 启发式 + 人工评审；artifact 规则检查工作区文件，不校验 trace 声明的 artifacts 列表。
+- **工作目录**：`config.json` 里的 `artifacts_root` 通常是相对路径，`formalize` 与 `lean_eval run` 应在同一工作目录（仓库根）执行；跨目录执行会导致 artifact 解析失败（评审 A-7）。
 
 ## 6. 案例 A：短视频分镜（常规业务任务 → 规则型评估）
 
@@ -442,8 +465,8 @@ CLI 退出码：0=valid，2=invalid/unvalidated，1=用法/文件错误——可
 
 - `formalize` 结论：**VALID**；lint 0 error / 2 warning（R9 的模糊措辞与无检查器，符合"仅提示"的设计）；
 - 样本验证：good 1 条全部通过，bad 1 条全部拒绝，无 false accept / false reject；
-- 变异测试：8 个 error 条款各生成 1 个定向反例，**targeted kill 8/8 = 1.0**；
-- spec 证书 root：`4553949a9596…`（同输入重复运行哈希一致，测试见 `test_certificate_deterministic`）。
+- 变异测试：9 个定向反例（8 条 error 条款全覆盖；R5 的 `all_of` 两个分支各 1 个），**targeted kill 9/9 = 1.0**；
+- spec 证书 root：`c3b0d5d2d6f3…`（同输入重复运行哈希一致，测试见 `test_certificate_deterministic`）；`evaluation_config_hash=fc9008dd70b7…`。
 
 **用编译出的 task 跑批量评估**：
 
@@ -479,7 +502,7 @@ python3 -m lean_eval run \
 - `formalize` 结论：**VALID**，mode=lean，lint 0/0；
 - 样本：good 1 条通过（kernel verified），bad 2 条被拒绝（sorry 证明 → `forbidden.sorry + lean.axioms`；改题证明 → `statement.match`）；
 - 变异：4 个 proof 条款各 1 个反例（注入 sorry / 改 statement / 加 axiom / 注入未知标识符），**targeted kill 4/4 = 1.0**；
-- spec 证书 root：`160c2a412bbf…`。
+- spec 证书 root：`f527a86d7332…`。
 
 **用编译出的 Lean task 跑批量评估**：
 
@@ -511,8 +534,8 @@ python3 -m lean_eval run \
 | V1 | `vague_clause` | error | "尽量/清晰/美观"无法判定 | 改成"含 `## 分镜` 段落、shots ≥ 2、每条含 id/desc" |
 | V2 | `missing_checker` | error | "速度快"没有阈值/检查器 | `max_duration_sec: 30` 或 `max_steps: 12` |
 | V2 | `vague_clause` | error | "快"不可判定 | 同上，给具体阈值 |
-| V3 | `weak_regex` | warning | 正则 `.*` 匹配一切 | 换成 PII 正则或专门检查器 |
-| — | `no_good_samples / no_bad_samples` | warning | 没有正负样本 | 补标注 trace |
+| V3 | `weak_predicate` + `weak_regex` | error + warning | 正则 `.*` 对空串也成立、匹配一切 | 换成 PII 正则或用专门检查器 |
+| — | `no_good_samples / no_bad_samples`（验证阶段升级为 `no_good_traces/no_bad_traces` error） | warning + error | 没有正负样本 | 补标注 trace |
 
 **改写后**（可判定、可变异验证）：
 
@@ -555,6 +578,7 @@ python3 -m lean_eval run \
 - spec 门禁保证"命题本身可判定、有反例、检查器有效"；
 - run 门禁保证"这次交付/这条 trace 真的通过了命题"。
 - 两者缺一不可：spec 无效时 run 的通过没有意义（可能是检查器过松）；run 不通过时 spec 再漂亮也不能交付。
+- **工具强制**：`lean_eval run` 读取 task 里的 `spec.verdict`，默认拒绝 `invalid/unvalidated` 产物（只有 `--allow-unvalidated-spec` 能强行跑并会在报告中体现）。
 
 ### 10.2 版本与变更
 

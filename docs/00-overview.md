@@ -21,7 +21,7 @@
 | Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
 | 评估器实现 | `lean_eval/`（15 个模块，无第三方依赖） | ✅ 完成（需求编译 + 静态审计 + Lean 内核 + 规则 + 变异 + 报告 + 证书） |
 | 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace + 3 个 requirement） | ✅ 完成 |
-| 测试 | `tests/`（71 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
+| 测试 | `tests/`（79 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
 | 独立评审 | `docs/07-self-review.md` | ✅ 完成（P0/P1 已整改，见 docs/04 §8/§12 与 git log） |
 | 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
 
@@ -35,7 +35,7 @@
 - `lake comparator` / `lake check` 已内置（4.35.0），可做 statement 一致性 + 公理白名单 + 内核验证；macOS 需 `--inadvisably-no-sandbox` 仅本地开发（详见 `docs/03` `3.2/3.3`）。
 - 公理审计采用**候选模块 + 独立审计文件**（`import Candidate` 后 `#print axioms`），候选自身的 `#print/#eval` 输出无法伪造审计结论；候选编译期可执行 IO，故静态默认拒绝 `#eval/#exit`，正式评估必须在容器中运行。
 - demo 实测：Lean demo 5 任务/16 trace → 通过率 100%、内核验证 100%、pass@1 80%；trap（sorry/改题/加 axiom/编译错误/错误 tactic）全部被拒绝；业务 demo 2 任务/4 trace → bad trace 的缺 artifact/步数超限/禁止工具/工具失败/答案缺段全部被规则拒绝。
-- formalize 实测：分镜需求（9 条款）→ VALID，变异 kill 8/8；加法交换律（4 条 proof 条款）→ VALID（kernel 模式），变异 kill 4/4；模糊需求 → INVALID，lint 4 error。重复运行 spec 证书 root hash 一致。
+- formalize 实测：分镜需求（9 条款）→ VALID，变异 kill 9/9；加法交换律（4 条 proof 条款）→ VALID（kernel 模式），变异 kill 4/4；模糊需求 → INVALID，lint 4 error。重复运行/跨目录 spec 证书 root hash 一致；`lean_eval run` 默认拒绝 invalid/unvalidated 的 task。
 
 ---
 
@@ -136,8 +136,9 @@ A：证书记录 Lean 版本与 commit；公理名（如 native_decide 生成公
 | `docs/03-ecosystem-and-eval.md` | 生态与评估调研 |
 | `docs/04-eval-blueprint.md` | 评估方案设计与落地手册 |
 | `docs/06-lean-toolchain.md` | 工具链与环境 |
-| `docs/07-self-review.md` | 独立评审记录 |
+| `docs/07-self-review.md` | 独立评审记录（评估器） |
 | `docs/08-formalization-pipeline.md` | 常规任务 → 类 Lean 可评估任务（方法论 + 案例） |
+| `docs/09-formalize-review.md` | formalize 流水线对抗性评审与整改 |
 | `lean_eval/` | 评估器实现 |
 | `examples/` | 示例 task/trace/config/artifacts/requirements |
 | `formalized/` | formalize 输出的可执行 task 与 spec 证书（gitignore，运行时生成） |

@@ -98,6 +98,80 @@ class RequirementError(ValueError):
     pass
 
 
+def validate_schema_definition(schema: Any, prefix: str = "", depth: int = 0) -> list[str]:
+    """校验 JSON Schema 定义本身：未知关键字、类型错误、嵌套过深都显式报错（fail-closed）。"""
+    from .rules import SCHEMA_ALLOWED_KEYS
+
+    errors: list[str] = []
+    if depth > 20:
+        return [prefix + "schema 嵌套过深（>20）"]
+    if not isinstance(schema, dict):
+        return [prefix + "schema 必须是对象"]
+    unknown = sorted(set(schema) - SCHEMA_ALLOWED_KEYS)
+    if unknown:
+        errors.append(prefix + "不支持的 schema 关键字 " + ", ".join(unknown))
+    for keyword in ("allOf", "anyOf", "oneOf"):
+        subs = schema.get(keyword)
+        if subs is not None:
+            if not isinstance(subs, list) or not subs:
+                errors.append(prefix + keyword + " 必须是非空数组")
+            else:
+                for i, sub in enumerate(subs):
+                    errors.extend(validate_schema_definition(sub, prefix + keyword + "[" + str(i) + "].", depth + 1))
+    if "not" in schema:
+        errors.extend(validate_schema_definition(schema["not"], prefix + "not.", depth + 1))
+    properties = schema.get("properties")
+    if properties is not None:
+        if not isinstance(properties, dict):
+            errors.append(prefix + "properties 必须是对象")
+        else:
+            for key, sub in properties.items():
+                errors.extend(validate_schema_definition(sub, prefix + "properties." + str(key) + ".", depth + 1))
+    if "items" in schema:
+        errors.extend(validate_schema_definition(schema["items"], prefix + "items.", depth + 1))
+    if "pattern" in schema:
+        try:
+            re.compile(str(schema["pattern"]))
+        except re.error as exc:
+            errors.append(prefix + "pattern 非法: " + str(exc))
+    return errors
+
+
+def lint_check_strength(check: Any, prefix: str = "", depth: int = 0) -> list[tuple[str, str, str]]:
+    """检查谓词是否过弱/永远成立（错放行风险）。返回 (level, code, message)。"""
+    findings: list[tuple[str, str, str]] = []
+    if not isinstance(check, dict) or depth > 10:
+        return findings
+    ctype = str(check.get("type") or "")
+    if ctype in {"all_of", "any_of", "not"}:
+        for i, sub in enumerate(check.get("rules") or []):
+            findings.extend(lint_check_strength(sub, prefix + "rules[" + str(i) + "].", depth + 1))
+        if ctype == "any_of":
+            findings.append(("warning", "combinator_branch_coverage",
+                             prefix + "any_of 的多个分支只能整组变异验证，可能存在弱分支；建议拆成独立条款"))
+        return findings
+    if ctype == "final_answer_contains":
+        pattern = str(check.get("pattern") or "")
+        if len(pattern.strip()) < 2:
+            findings.append(("error", "weak_predicate",
+                             prefix + "final_answer_contains 模式过短/仅空白，几乎任意答案都能通过"))
+    elif ctype == "final_answer_regex":
+        pattern = str(check.get("pattern") or "")
+        try:
+            compiled = re.compile(pattern)
+            if compiled.search("") is not None:
+                findings.append(("error", "weak_predicate",
+                                 prefix + "该正则对空字符串也成立，无法区分好坏答案"))
+            elif pattern.strip() in {".", ".*", ".+", "..", "\S", "\w", "[a-z]", "[A-Za-z]", "[0-9]"}:
+                findings.append(("error", "weak_predicate",
+                                 prefix + "该正则过宽（可匹配大量无关文本）"))
+            elif len(pattern.strip()) < 3:
+                findings.append(("warning", "weak_predicate", prefix + "正则过短，可能过宽"))
+        except re.error:
+            pass
+    return findings
+
+
 @dataclass
 class CompiledSpec:
     requirement: dict[str, Any]
@@ -213,8 +287,12 @@ def validate_check(check: Any, prefix: str = "") -> list[str]:
             re.compile(str(check.get("pattern") or ""))
         except re.error as exc:
             errors.append(prefix + "正则非法: " + str(exc))
-    if ctype == "json_schema" and not isinstance(check.get("schema"), dict):
-        errors.append(prefix + "json_schema.schema 必须是对象")
+    if ctype == "json_schema":
+        schema = check.get("schema")
+        if not isinstance(schema, dict):
+            errors.append(prefix + "json_schema.schema 必须是对象")
+        else:
+            errors.extend(validate_schema_definition(schema, prefix + "schema."))
     if ctype in {"max_steps", "max_tokens", "max_duration_sec"}:
         value = check.get("value")
         if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
@@ -333,6 +411,9 @@ def compile_requirement(req: dict[str, Any], source: str | None = None) -> Compi
                         rules.append(compiled_rule)
                     if ctype == "final_answer_regex" and str(check.get("pattern") or "") in {"", ".*", ".+", "^.*$", "^.+$"}:
                         lint_finding("warning", "weak_regex", "正则过宽（可匹配任意内容），可能让坏 trace 通过", cid)
+                    for level, code, message in lint_check_strength(check, "clause " + cid + " "):
+                        lint_finding(level, code, message, cid,
+                                     suggestion="收窄谓词/正则；any_of 建议拆成独立条款")
                     if ctype in {"file_exists", "artifact_json_keys", "json_schema", "file_contains", "file_size_between"} \
                             and not clause.get("evidence"):
                         lint_finding("warning", "missing_evidence",

@@ -98,11 +98,13 @@ python3 -m lean_eval formalize \
 
 | 示例需求 | 类型 | formalize 结果 |
 | --- | --- | --- |
-| 短视频分镜（8 条 error + 1 条 warning） | 规则任务 | **VALID**，lint 0 error / 2 warning，变异 kill 8/8，spec 证书 root `4553949a…` |
-| 加法交换律（4 条 proof 条款） | Lean 任务 | **VALID**，kernel 模式，变异 kill 4/4，spec 证书 root `160c2a41…` |
+| 短视频分镜（8 条 error + 1 条 warning） | 规则任务 | **VALID**，lint 0 error / 2 warning，变异 kill 9/9，spec 证书 root `c3b0d5d2…` |
+| 加法交换律（4 条 proof 条款） | Lean 任务 | **VALID**，kernel 模式，变异 kill 4/4，spec 证书 root `f527a86d…` |
 | 模糊需求（"尽量清晰美观/速度要快"） | 反例 | **INVALID**，lint 4 error（模糊措辞、缺检查器、quality 当硬门禁），exit 2 |
 
 产物：`task.jsonl`（可直接 `lean_eval run`）、`config.json`、`traces/01_good.jsonl`、`traces/02_bad.jsonl`、`spec_report.md`、`spec_certificate.json`。需求可以用 JSON，也可以用"Markdown 正文 + 一个 json 代码块"，业务方直接读改。
+
+**两级门禁**：`formalize` 会把 spec 结论写进 task；`lean_eval run` 默认拒绝 `invalid/unvalidated` 的 task，避免"坏 spec 的产物照样跑出 PASS"。
 
 ---
 
@@ -264,7 +266,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 71 个用例）。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 79 个用例）。
 
 ---
 
@@ -290,6 +292,7 @@ python -m unittest discover -s tests -t . -v
 - [docs/06-lean-toolchain.md](docs/06-lean-toolchain.md)：工具链、诊断格式、CI/沙箱、排障
 - [docs/07-self-review.md](docs/07-self-review.md)：独立评审记录（P0/P1/P2 问题与整改）
 - [docs/08-formalization-pipeline.md](docs/08-formalization-pipeline.md)：常规任务如何转化为类 Lean 评估（四层模型、命题 DSL、Lean 转化模板、formalize 流水线、三个案例、治理与反模式）
+- [docs/09-formalize-review.md](docs/09-formalize-review.md)：formalize 流水线对抗性评审（P0/P1 问题与整改记录）
 
 ---
 

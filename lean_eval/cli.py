@@ -62,6 +62,8 @@ def build_parser() -> Any:
     run.add_argument("--no-report", action="store_true", help="不写报告文件，只在终端输出")
     run.add_argument("--quiet", action="store_true", help="只输出最终摘要")
     run.add_argument("--json", action="store_true", help="以 JSON 打印 summary")
+    run.add_argument("--allow-unvalidated-spec", action="store_true",
+                     help="允许执行 spec 结论为 invalid/unvalidated 的 task（默认拒绝）")
     _add_config_args(run)
 
     doctor = sub.add_parser("doctor", help="检查 Lean/Python 环境")
@@ -150,6 +152,18 @@ def cmd_run(args: Any) -> int:
     doc = _doctor_for_mode(cfg)
     mode = _resolve_mode(cfg, doc)
     tasks = load_tasks(args.tasks)
+    blocked = []
+    for task in tasks:
+        meta = task.get("spec") or {}
+        verdict = meta.get("verdict")
+        if verdict and verdict != "valid" and not args.allow_unvalidated_spec:
+            blocked.append(str(task.get("task_id")) + "（spec=" + str(verdict) + "）")
+    if blocked:
+        print("错误: 以下 task 的 spec 未通过 formalize 验证，拒绝执行: " + ", ".join(blocked),
+              file=sys.stderr)
+        print("请先修正 spec 并重跑 formalize；确需执行可加 --allow-unvalidated-spec。",
+              file=sys.stderr)
+        return EXIT_FAIL
     traces = load_traces(args.traces, mapping=(cfg.get("trace") or {}).get("field_map"),
                          base_dir_override=cfg.get("trace_base_dir"))
     task_map = {t["task_id"]: t for t in tasks}
@@ -260,9 +274,12 @@ def cmd_formalize(args: Any) -> int:
         for name in ("report", "certificate", "task", "config"):
             if name in result.paths:
                 print("  " + name + ": " + result.paths[name])
-        print("下一步: python3 -m lean_eval run --tasks " + result.paths["task"]
-              + " --traces " + str(Path(out_dir) / "traces")
-              + " --config " + result.paths["config"] + " --quiet")
+        if result.valid:
+            print("下一步: python3 -m lean_eval run --tasks " + result.paths["task"]
+                  + " --traces " + str(Path(out_dir) / "traces")
+                  + " --config " + result.paths["config"] + " --quiet")
+        else:
+            print("下一步: 先修正 spec（见 " + result.paths["report"] + "），再重跑 formalize")
     return EXIT_OK if result.valid else EXIT_FAIL
 
 

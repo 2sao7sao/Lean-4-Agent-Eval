@@ -34,6 +34,16 @@ _JSON_TYPES = {
     "null": type(None),
 }
 
+# 支持的 schema 关键字；未知关键字一律 fail-closed（否则"写了但没生效"最危险）
+SCHEMA_ALLOWED_KEYS = {
+    "type", "required", "properties", "additionalProperties", "items",
+    "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+    "minLength", "maxLength", "pattern", "minItems", "maxItems",
+    "anyOf", "allOf", "oneOf", "not",
+    # 仅元信息，忽略
+    "description", "title", "default", "examples", "format",
+}
+
 
 def validate_json_schema(value: Any, schema: Any, path: str = "$") -> list[str]:
     """校验 JSON 值是否满足 schema 子集（type/required/properties/items/enum/长度/数值/pattern）。
@@ -43,6 +53,28 @@ def validate_json_schema(value: Any, schema: Any, path: str = "$") -> list[str]:
     errors: list[str] = []
     if not isinstance(schema, dict):
         return [path + ": schema 必须是对象"]
+    unknown = sorted(set(schema) - SCHEMA_ALLOWED_KEYS)
+    if unknown:
+        return [path + ": 不支持的 schema 关键字 " + ", ".join(unknown)
+                + "（fail-closed：请删掉或实现对应检查，避免写了但没生效）"]
+    if "const" in schema and value != schema["const"]:
+        errors.append(path + ": 值不等于 const " + repr(schema["const"]))
+    for keyword in ("allOf", "anyOf", "oneOf"):
+        subschemas = schema.get(keyword)
+        if subschemas is not None:
+            if not isinstance(subschemas, list) or not subschemas:
+                errors.append(path + ": " + keyword + " 必须是非空数组")
+            else:
+                results = [validate_json_schema(value, sub, path + "." + keyword + "[" + str(i) + "]")
+                           for i, sub in enumerate(subschemas)]
+                if keyword == "allOf" and any(results):
+                    errors.append(path + ": allOf 有分支不满足")
+                if keyword == "anyOf" and all(results):
+                    errors.append(path + ": anyOf 所有分支都不满足")
+                if keyword == "oneOf" and sum(1 for r in results if not r) != 1:
+                    errors.append(path + ": oneOf 必须恰好一个分支满足")
+    if "not" in schema and not validate_json_schema(value, schema["not"], path + ".not"):
+        errors.append(path + ": 命中了 not 禁止的 schema")
     declared = schema.get("type")
     if declared:
         types = declared if isinstance(declared, list) else [declared]
@@ -77,6 +109,10 @@ def validate_json_schema(value: Any, schema: Any, path: str = "$") -> list[str]:
             errors.append(path + ": 小于 minimum " + str(schema["minimum"]))
         if "maximum" in schema and value > schema["maximum"]:
             errors.append(path + ": 大于 maximum " + str(schema["maximum"]))
+        if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            errors.append(path + ": 小于等于 exclusiveMinimum " + str(schema["exclusiveMinimum"]))
+        if "exclusiveMaximum" in schema and value >= schema["exclusiveMaximum"]:
+            errors.append(path + ": 大于等于 exclusiveMaximum " + str(schema["exclusiveMaximum"]))
     if isinstance(value, dict):
         if not isinstance(schema.get("required", []), list):
             errors.append(path + ": required 必须是数组")

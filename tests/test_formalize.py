@@ -12,6 +12,8 @@ from pathlib import Path
 
 from lean_eval.config import load_config
 from lean_eval.formalize import formalize
+from lean_eval.mutate import generate_mutants
+from lean_eval.score import evaluate_task
 from lean_eval.requirements import (
     compile_requirement,
     validate_check,
@@ -248,6 +250,166 @@ class FormalizeTest(unittest.TestCase):
                                validate=False, mutation=False)
             self.assertEqual(result.certificate["verdict"], "unvalidated")
             self.assertFalse(result.valid)
+
+    def test_weak_any_of_branch_is_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            req = {"requirement_id": "weak.v1", "title": "weak", "task": {"task_id": "weak"},
+                   "clauses": [{"id": "C1", "text": "必须包含 DONE", "kind": "answer",
+                                "severity": "error",
+                                "check": {"type": "any_of", "rules": [
+                                    {"type": "final_answer_contains", "pattern": " "},
+                                    {"type": "final_answer_contains", "pattern": "DONE"}]}}],
+                   "samples": {"good_traces": ["good.jsonl"], "bad_traces": ["bad.jsonl"]}}
+            (d / "requirement.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
+            write_jsonl(d / "good.jsonl", [{"trace_id": "g", "task_id": "weak",
+                                            "final": {"answer": "DONE"}}])
+            write_jsonl(d / "bad.jsonl", [{"trace_id": "b", "task_id": "weak",
+                                           "final": {"answer": "失败 了"}}])
+            result = formalize(d / "requirement.json", cfg=load_config(),
+                               out_dir=d / "out", mode="static")
+            self.assertFalse(result.valid)
+            self.assertIn("weak_predicate", [f["code"] for f in result.certificate["lint"]["errors"]])
+
+    def test_unknown_schema_keyword_is_invalid(self):
+        req = storyboard_requirement()
+        req["clauses"] = [{"id": "S1", "text": "时长 30", "kind": "artifact",
+                           "check": {"type": "json_schema", "path": "out/a.json",
+                                     "schema": {"type": "integer", "multipleOf": 5}}}]
+        spec = compile_requirement(req, source="inline")
+        self.assertFalse(spec.valid)
+        self.assertTrue(any("multipleOf" in f["message"] for f in spec.lint_errors()))
+
+    def test_json_schema_const_enforced_and_mutated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "artifacts" / "out").mkdir(parents=True)
+            artifact = d / "artifacts" / "out" / "duration.json"
+            artifact.write_text(json.dumps({"duration": 30}), encoding="utf-8")
+            cfg = load_config(overrides={"artifacts_root": str(d / "artifacts")})
+            tr = parse_trace({"trace_id": "t", "task_id": "poc",
+                              "final": {"answer": "", "artifacts": ["out/duration.json"]}})
+            rules = [{"id": "dur", "type": "json_schema", "path": "out/duration.json",
+                      "schema": {"type": "object", "required": ["duration"],
+                                 "properties": {"duration": {"type": "integer", "const": 30}}}}]
+            self.assertTrue(run_rules(rules, tr, {}, cfg)[0].passed)
+            artifact.write_text(json.dumps({"duration": 15}), encoding="utf-8")
+            self.assertFalse(run_rules(rules, tr, {}, cfg)[0].passed)
+
+    def test_config_exported_hashed_and_attribution_warned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            req = {"requirement_id": "cfg.v1", "title": "cfg", "task": {"task_id": "cfg"},
+                   "clauses": [{"id": "C1", "text": "答案包含 OK", "kind": "answer",
+                                "severity": "error",
+                                "check": {"type": "final_answer_contains", "pattern": "OK"}}],
+                   "samples": {"good_traces": ["good.jsonl"], "bad_traces": ["bad.jsonl"]}}
+            (d / "requirement.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
+            tool = {"role": "assistant", "content": "",
+                    "tool_calls": [{"name": "write_file", "arguments": {}}]}
+            write_jsonl(d / "good.jsonl", [{"trace_id": "g", "task_id": "cfg",
+                                            "messages": [tool], "final": {"answer": "OK"}}])
+            write_jsonl(d / "bad.jsonl", [{"trace_id": "b", "task_id": "cfg",
+                                           "messages": [], "final": {"answer": "OK"}}])
+            cfg = load_config(overrides={"trace": {"required_tool_calls": ["write_file"]}})
+            result = formalize(d / "requirement.json", cfg=cfg, out_dir=d / "out", mode="static")
+            self.assertTrue(result.valid, result.certificate.get("issues"))
+            exported = json.loads((d / "out" / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(exported["trace"]["required_tool_calls"], ["write_file"])
+            self.assertTrue(result.certificate["evaluation_config_hash"])
+            self.assertEqual(len(result.validation["config_only_rejections"]), 1)
+            self.assertTrue(any("仅被 config 级门禁拒绝" in w
+                                for w in result.certificate["sample_warnings"]))
+
+    def test_invalid_spec_task_refused_by_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            req = {"requirement_id": "bad.v1", "title": "bad", "task": {"task_id": "bad"},
+                   "clauses": [{"id": "C1", "text": "答案包含 OK", "kind": "answer",
+                                "severity": "error",
+                                "check": {"type": "final_answer_contains", "pattern": "OK"}}],
+                   "samples": {"good_traces": ["good.jsonl"], "bad_traces": ["bad.jsonl"]}}
+            (d / "requirement.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
+            answer_ok = {"trace_id": "x", "task_id": "bad", "final": {"answer": "OK"}}
+            write_jsonl(d / "good.jsonl", [answer_ok])
+            write_jsonl(d / "bad.jsonl", [answer_ok])  # 坏样本其实能通过 -> false accept
+            result = formalize(d / "requirement.json", cfg=load_config(),
+                               out_dir=d / "out", mode="static")
+            self.assertFalse(result.valid)
+            args = [sys.executable, "-m", "lean_eval", "run",
+                    "--tasks", result.paths["task"],
+                    "--traces", result.paths["good_traces"],
+                    "--config", result.paths["config"], "--quiet"]
+            proc = subprocess.run(args, cwd=str(REPO), capture_output=True, text=True, timeout=180)
+            self.assertEqual(proc.returncode, 2, proc.stderr + proc.stdout)
+            self.assertIn("拒绝执行", proc.stderr)
+            args2 = args + ["--allow-unvalidated-spec"]
+            proc2 = subprocess.run(args2, cwd=str(REPO), capture_output=True, text=True, timeout=180)
+            self.assertEqual(proc2.returncode, 0, proc2.stderr + proc2.stdout)
+
+    def test_file_absent_mutation_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "artifacts").mkdir()
+            req = {"requirement_id": "fa.v1", "title": "fa", "task": {"task_id": "fa"},
+                   "clauses": [{"id": "C1", "text": "不得出现 forbidden.txt", "kind": "artifact",
+                                "severity": "error",
+                                "check": {"type": "file_absent", "path": "out/forbidden.txt"}}],
+                   "samples": {}}
+            spec = compile_requirement(req, source="inline")
+            tr = parse_trace({"trace_id": "g", "task_id": "fa", "final": {"answer": ""}})
+            cfg = load_config(overrides={"artifacts_root": str(d / "artifacts")})
+            mutants, _sandbox = generate_mutants(spec, [tr], cfg, d / "work")
+            self.assertEqual(len(mutants), 1)
+            tr2 = parse_trace(mutants[0].trace_raw, fallback_id=mutants[0].mutant_id)
+            cfg2 = load_config(overrides={"artifacts_root": mutants[0].artifacts_root})
+            ev = evaluate_task(spec.task, tr2, cfg2, "static")
+            self.assertFalse(ev.verified)
+            self.assertIn("rule.C1", [g.check_id for g in ev.gates if not g.passed])
+
+    def test_not_combinator_is_uncovered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            req = {"requirement_id": "not.v1", "title": "not", "task": {"task_id": "not"},
+                   "clauses": [{"id": "C1", "text": "必须使用 delete_file", "kind": "process",
+                                "severity": "error",
+                                "check": {"type": "not", "rules": [
+                                    {"type": "forbidden_tools", "names": ["delete_file"]}]}}],
+                   "samples": {"good_traces": ["good.jsonl"], "bad_traces": ["bad.jsonl"]}}
+            (d / "requirement.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
+            delete_call = {"role": "assistant", "content": "",
+                           "tool_calls": [{"name": "delete_file", "arguments": {}}]}
+            write_jsonl(d / "good.jsonl", [{"trace_id": "g", "task_id": "not",
+                                            "messages": [delete_call], "final": {"answer": ""}}])
+            write_jsonl(d / "bad.jsonl", [{"trace_id": "b", "task_id": "not",
+                                           "messages": [], "final": {"answer": ""}}])
+            result = formalize(d / "requirement.json", cfg=load_config(),
+                               out_dir=d / "out", mode="static")
+            self.assertFalse(result.valid)
+            self.assertIn("C1", result.mutation["uncovered_error_clauses"])
+            result2 = formalize(d / "requirement.json", cfg=load_config(),
+                                out_dir=d / "out2", mode="static", allow_uncovered=True)
+            self.assertTrue(result2.valid, result2.certificate.get("issues"))
+
+    def test_certificate_stable_across_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            roots = []
+            for name in ("a", "b"):
+                d = root / name
+                (d / "req").mkdir(parents=True)
+                src = REPO / "examples" / "requirements" / "storyboard"
+                (d / "req" / "requirement.json").write_text(
+                    (src / "requirement.json").read_text(encoding="utf-8"), encoding="utf-8")
+                (d / "req" / "good.jsonl").write_text(
+                    (src / "good.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
+                (d / "req" / "bad.jsonl").write_text(
+                    (src / "bad.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
+                cfg = load_config(overrides={"artifacts_root": "examples/artifacts"})
+                result = formalize(d / "req" / "requirement.json", cfg=cfg,
+                                   out_dir=d / "out", mode="static")
+                roots.append(result.certificate["root_hash"])
+            self.assertEqual(roots[0], roots[1])
 
     def test_vague_requirement_invalid(self):
         with tempfile.TemporaryDirectory() as tmp:

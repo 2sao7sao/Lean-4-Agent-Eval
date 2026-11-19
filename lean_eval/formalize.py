@@ -34,7 +34,8 @@ from .util import ensure_dir, now_iso, sha256_obj, truncate, write_json, write_t
 
 Q = chr(96)
 FENCE = Q * 3
-_VOLATILE_HASH_KEYS = {"artifacts_root", "workdir", "source_path"}
+_VOLATILE_HASH_KEYS = {"artifacts_root", "workdir", "source_path",
+                       "warnings", "sample_warnings", "issues"}
 
 
 def _stable_for_hash(obj: Any) -> Any:
@@ -167,10 +168,11 @@ def formalize(requirement_path: str | Path, cfg: dict[str, Any] | None = None,
         "good": [], "bad": [], "false_accepts": [], "false_rejects": [],
         "good_count": len(good_traces), "bad_count": len(bad_traces),
         "warnings": sample_warnings, "skipped": False,
+        "config_only_rejections": [],
     }
     mutation_report: dict[str, Any] = {"enabled": False, "mutants": [], "by_clause": {},
                                        "uncovered_error_clauses": [], "unkilled": [],
-                                       "warnings": [], "kill_rate": None}
+                                       "warning_unkilled": [], "warnings": [], "kill_rate": None}
     gate_map = _gate_clause_map(spec)
     workdir = out / ".mutation_work"
 
@@ -208,6 +210,9 @@ def formalize(requirement_path: str | Path, cfg: dict[str, Any] | None = None,
                 validation["bad"].append(row)
                 if not rejected:
                     validation["false_accepts"].append(row)
+                elif not caught:
+                    # 被 config 级门禁（不是条款）拒绝：说明这条负样本没有检验到任何条款
+                    validation["config_only_rejections"].append(row)
         else:
             validation["skipped"] = True
 
@@ -261,7 +266,12 @@ def formalize(requirement_path: str | Path, cfg: dict[str, Any] | None = None,
                     stats["collateral_kills"] += 1
                 else:
                     stats["unkilled"].append(mutant.mutant_id)
-                    mutation_report["unkilled"].append(row)
+                    # warning/info 条款不是硬门禁，其变异"未 kill"不构成 spec 无效；
+                    # 只有 error 条款的未 kill 才是真的过弱。
+                    if stats["severity"] == "error":
+                        mutation_report["unkilled"].append(row)
+                    else:
+                        mutation_report["warning_unkilled"].append(row)
             mutation_report["by_clause"] = clause_stats
             error_clauses = [c for c in spec.clauses if c["severity"] == "error"]
             mutation_report["uncovered_error_clauses"] = [
@@ -282,6 +292,10 @@ def formalize(requirement_path: str | Path, cfg: dict[str, Any] | None = None,
     if validation.get("false_rejects"):
         issues.append("有 " + str(len(validation["false_rejects"]))
                       + " 条 good trace 被误判为失败（false reject）")
+    if validation.get("config_only_rejections"):
+        sample_warnings.append("有 " + str(len(validation["config_only_rejections"]))
+                               + " 条 bad trace 仅被 config 级门禁拒绝（未归因到任何条款），"
+                               + "说明该负样本没有检验到条款语义")
     if mutation_report["enabled"]:
         if mutation_report.get("unkilled"):
             issues.append("有 " + str(len(mutation_report["unkilled"]))
@@ -302,21 +316,30 @@ def formalize(requirement_path: str | Path, cfg: dict[str, Any] | None = None,
     else:
         verdict = "valid"
 
+    # 把 spec 结论写进 task，供 lean_eval run 做"两级门禁"（invalid/unvalidated 拒绝执行）
+    spec.task["spec"] = {"requirement_id": spec.requirement.get("requirement_id"),
+                         "verdict": verdict}
+    spec.task_hash = sha256_obj(spec.task)
+
     task_path = out / "task.jsonl"
     _write_jsonl(task_path, [spec.task])
     write_json(out / "requirement.json", spec.requirement)
-    config_out: dict[str, Any] = {"mode": mode_used}
-    if cfg.get("artifacts_root"):
-        config_out["artifacts_root"] = cfg.get("artifacts_root")
+    # 导出完整判定配置（而不只是 mode）：保证 formalize 与 run 用的是同一套检查器
+    config_out: dict[str, Any] = copy.deepcopy(cfg)
+    config_out["mode"] = mode_used
     write_json(out / "config.json", config_out)
+    config_hash = sha256_obj(_stable_for_hash({
+        k: cfg.get(k) for k in ("checks", "lean", "trace", "scoring", "rules",
+                                "artifacts_root", "trace_base_dir", "mode")
+    }))
 
     overrides = {"validate": bool(validate), "mutation": bool(mutation),
                  "allow_uncovered": bool(allow_uncovered)}
     certificate = _build_certificate(spec, mode_used, doctor, validation, mutation_report,
-                                     verdict, issues, sample_warnings, overrides)
+                                     verdict, issues, sample_warnings, overrides, config_hash)
     write_json(out / "spec_certificate.json", certificate)
     report_md = _render_report(spec, mode_used, doctor, validation, mutation_report,
-                               verdict, issues, sample_warnings, out)
+                               verdict, issues, sample_warnings, out, config_hash)
     write_text(out / "spec_report.md", report_md)
     paths = {
         "task": str(task_path),
@@ -336,7 +359,8 @@ def _build_certificate(spec: CompiledSpec, mode: str, doctor: dict[str, Any],
                        validation: dict[str, Any], mutation: dict[str, Any],
                        verdict: str, issues: list[str],
                        sample_warnings: list[str],
-                       overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+                       overrides: dict[str, Any] | None = None,
+                       config_hash: str = "") -> dict[str, Any]:
     clauses = [{
         "id": c["id"], "text": c["text"], "kind": c["kind"], "severity": c["severity"],
         "tier": c["tier"], "checker": (c.get("check") or {}).get("type"),
@@ -348,6 +372,7 @@ def _build_certificate(spec: CompiledSpec, mode: str, doctor: dict[str, Any],
         "issued_at": now_iso(),
         "harness_version": __version__,
         "mode": mode,
+        "evaluation_config_hash": config_hash,
         "lean_version": doctor.get("lean_version") or "",
         "requirement": {
             "requirement_id": spec.requirement.get("requirement_id"),
@@ -376,6 +401,9 @@ def _build_certificate(spec: CompiledSpec, mode: str, doctor: dict[str, Any],
         "mutation": mutation,
         "verdict": verdict,
         "overrides": overrides or {},
+        "evaluation_config_hash": config_hash,
+        "harness_version": body["harness_version"],
+        "mode": mode,
         "lean_version": body["lean_version"],
     }))
     return body
@@ -392,7 +420,7 @@ def _table(headers: list[str], rows: list[list[str]]) -> str:
 def _render_report(spec: CompiledSpec, mode: str, doctor: dict[str, Any],
                    validation: dict[str, Any], mutation: dict[str, Any],
                    verdict: str, issues: list[str], sample_warnings: list[str],
-                   out: Path) -> str:
+                   out: Path, config_hash: str = "") -> str:
     req = spec.requirement
     lines: list[str] = []
     add = lines.append
@@ -411,6 +439,7 @@ def _render_report(spec: CompiledSpec, mode: str, doctor: dict[str, Any],
         ["验证模式", mode + (("（" + str(doctor.get("lean_version") or "?")[:70] + "）") if mode == "lean" else "")],
         ["需求哈希", spec.requirement_hash[:16] + "..."],
         ["任务哈希", spec.task_hash[:16] + "..."],
+        ["评估配置哈希", (config_hash[:16] + "...") if config_hash else "-"],
         ["输出目录", str(out)],
     ]))
     add("")
@@ -493,15 +522,21 @@ def _render_report(spec: CompiledSpec, mode: str, doctor: dict[str, Any],
         for w in sample_warnings:
             add("- " + w)
     add("")
-    add("## 7. 下一步（可直接执行）")
-    add("")
-    add(FENCE + "bash")
-    add("python3 -m lean_eval run \\")
-    add("  --tasks " + str(out / "task.jsonl") + " \\")
-    add("  --traces " + str(out / "traces") + " \\")
-    add("  --config " + str(out / "config.json") + " \\")
-    add("  --out reports/" + str(spec.task.get("task_id")) + " --quiet")
-    add(FENCE)
+    if verdict == "valid":
+        add("## 7. 下一步（可直接执行）")
+        add("")
+        add(FENCE + "bash")
+        add("python3 -m lean_eval run \\")
+        add("  --tasks " + str(out / "task.jsonl") + " \\")
+        add("  --traces " + str(out / "traces") + " \\")
+        add("  --config " + str(out / "config.json") + " \\")
+        add("  --out reports/" + str(spec.task.get("task_id")) + " --quiet")
+        add(FENCE)
+    else:
+        add("## 7. 下一步（先修正 spec）")
+        add("")
+        add("当前 spec 结论是 " + verdict + "，不要直接用它做批量评估（lean_eval run 会拒绝执行）。")
+        add("请按第 6 节的问题清单修正需求/样本/检查器后重跑 formalize。")
     add("")
     add("> 注意：本目录下的 good/bad trace 只用于验证 spec；真实评估请换成生产 trace。")
     add("")
