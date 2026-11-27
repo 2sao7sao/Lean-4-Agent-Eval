@@ -255,6 +255,19 @@ def _dispatch(rtype: str, rule: dict[str, Any], idx: int, trace: Trace,
         return _check(rule, idx, ok, _fail_message(rule, "最终答案不匹配正则: " + pattern),
                       {"pattern": pattern})
 
+    if rtype == "final_answer_not_contains":
+        needle = str(rule.get("pattern") or rule.get("text") or "")
+        ok = needle not in final
+        return _check(rule, idx, ok, _fail_message(rule, "最终答案出现禁止内容: " + truncate(needle, 80)),
+                      {"pattern": needle})
+
+    if rtype == "final_answer_not_regex":
+        pattern = str(rule.get("pattern") or "")
+        import re
+        ok = re.search(pattern, final) is None
+        return _check(rule, idx, ok, _fail_message(rule, "最终答案命中禁止正则: " + pattern),
+                      {"pattern": pattern})
+
     if rtype == "final_valid_json":
         obj = extract_json_answer(final)
         required = rule.get("required_keys") or []

@@ -1,0 +1,55 @@
+{
+  "requirement_id": "biz.interactive.graph_guard.v0",
+  "title": "互动剧 / 互动叙事 / 图不变量门禁（Lean 任务的 T1 守卫）",
+  "version": "0.1",
+  "owner": "互动剧业务",
+  "deliverable": "out/graph.json + Lean 证明（roadmaps/lean/InteractionGraph.lean）",
+  "task": {
+    "task_id": "biz.interactive.graph_guard",
+    "tags": [
+      "biz.interactive",
+      "T3",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/graph.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/graph.json"
+      },
+      "evidence": {
+        "artifact": "out/graph.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "图 JSON 含 start/nodes/edges",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/graph.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "start",
+            "nodes",
+            "edges"
+          ]
+        }
+      },
+      "evidence": {
+        "artifact": "out/graph.json"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

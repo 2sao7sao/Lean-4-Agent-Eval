@@ -106,6 +106,30 @@ python3 -m lean_eval formalize \
 
 **两级门禁**：`formalize` 会把 spec 结论写进 task；`lean_eval run` 默认拒绝 `invalid/unvalidated` 的 task，避免"坏 spec 的产物照样跑出 PASS"。
 
+### 2.6 业务拆解 → Lean 形式化路线（业务层）
+
+`roadmap` 把"业务组合"编译成可评估任务矩阵 + Lean 证明义务：
+
+```bash
+python3 -m lean_eval roadmap --portfolio business/portfolio.json --out roadmaps
+python3 -m lean_eval roadmap --portfolio business/portfolio.json --check
+```
+
+- **输入**：`business/portfolio.json` —— 4 条业务线 / 25 个任务 / 61 条条款 / 9 条不变量；
+- **输出**：`roadmaps/00-portfolio.md`（总览）、`roadmaps/biz.*.md`（每条线：能力→任务→条款→Lean 不变量→阶段路线）、`roadmaps/requirements/*.json`（25 个 requirement 骨架）、`roadmaps/portfolio_analysis.json`（加权就绪度等）；
+- **Lean 证明骨架**：`roadmaps/lean/InteractionGraph.lean`（真实互动剧 revision：184 节点/225 边、8 条定理）、`roadmaps/lean/Timeline.lean`（时间轴代数：2 条已证、2 条待证）；
+- **完整方法论与路线**：`docs/10-business-lean-roadmap.md`；
+- **一键演示**：`bash scripts/run_roadmap_demo.sh`（校验 portfolio → 生成路线图 → 首个 spec 证书 → 编译 Lean 骨架）。
+
+| 业务线 | 可立即形式化(T1/T2 ready) | Lean 切入点 | 加权就绪度 |
+| --- | --- | --- | --- |
+| AI 专业影视 / 短剧 | 6 | 时间轴区间代数、尾帧评分卡性质 | 78.0% |
+| 互动剧 / 互动叙事 | 2 | 图结构不变量（可达/无环/二元分支/结局） | 58.6% |
+| 影视 Skill 平台 | 3 | 触发词互斥（T1） | 83.6% |
+| 模型评测 | 2 | 无（统计/可复现性 T2 足够） | 70.0% |
+
+首张真实业务证书：Skill 路由需求 → VALID（2 条款，变异 2/2）→ 批量评估 pass@1 100%，bad trace 被 C1/C2 拒绝。产物：`formalized/routing/spec_certificate.json`、`reports/formalized-routing/dashboard.html`。
+
 ---
 
 ## 3. 它如何判定（与 Lean 一一对应）
@@ -266,7 +290,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 79 个用例）。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 84 个用例）。
 
 ---
 
@@ -293,6 +317,8 @@ python -m unittest discover -s tests -t . -v
 - [docs/07-self-review.md](docs/07-self-review.md)：独立评审记录（P0/P1/P2 问题与整改）
 - [docs/08-formalization-pipeline.md](docs/08-formalization-pipeline.md)：常规任务如何转化为类 Lean 评估（四层模型、命题 DSL、Lean 转化模板、formalize 流水线、三个案例、治理与反模式）
 - [docs/09-formalize-review.md](docs/09-formalize-review.md)：formalize 流水线对抗性评审（P0/P1 问题与整改记录）
+- [docs/10-business-lean-roadmap.md](docs/10-business-lean-roadmap.md)：把公司业务拆成 4 条线 / 25 个任务，并给出 T1→T2→T3 Lean 路线
+- [roadmaps/00-portfolio.md](roadmaps/00-portfolio.md)：生成出的业务路线图总览（任务矩阵 / Lean 项目 / 阶段计划）
 
 ---
 

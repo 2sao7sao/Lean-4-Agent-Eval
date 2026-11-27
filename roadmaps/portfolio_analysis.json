@@ -1,0 +1,132 @@
+{
+  "portfolio_id": "company-ai-content.v1",
+  "portfolio_hash": "5eeaf173518369db1d33cd762cf3b8b19f14763c2f0fb33814f96113b47a11b3",
+  "businesses": 4,
+  "tasks_total": 25,
+  "by_tier": {
+    "T1": 16,
+    "T2": 8,
+    "T3": 1,
+    "T4": 0
+  },
+  "by_status": {
+    "ready": 13,
+    "scaffold": 5,
+    "planned": 7
+  },
+  "clauses_total": 61,
+  "invariants_total": 9,
+  "lean_invariants": 4,
+  "lean_projects": 2,
+  "readiness": 0.7294,
+  "per_business": [
+    {
+      "business_id": "biz.film-pro",
+      "name": "AI 专业影视 / 短剧（四风格 skill）",
+      "tasks_total": 10,
+      "by_tier": {
+        "T1": 8,
+        "T2": 2,
+        "T3": 0,
+        "T4": 0
+      },
+      "by_status": {
+        "ready": 6,
+        "scaffold": 2,
+        "planned": 2
+      },
+      "by_priority": {
+        "P0": 3,
+        "P1": 4,
+        "P2": 3,
+        "P3": 0
+      },
+      "clauses_total": 26,
+      "invariants_total": 3,
+      "lean_invariants": 2,
+      "formalizable_now": 6,
+      "readiness": 0.78
+    },
+    {
+      "business_id": "biz.interactive",
+      "name": "互动剧 / 互动叙事",
+      "tasks_total": 6,
+      "by_tier": {
+        "T1": 2,
+        "T2": 3,
+        "T3": 1,
+        "T4": 0
+      },
+      "by_status": {
+        "ready": 2,
+        "scaffold": 1,
+        "planned": 3
+      },
+      "by_priority": {
+        "P0": 3,
+        "P1": 2,
+        "P2": 1,
+        "P3": 0
+      },
+      "clauses_total": 14,
+      "invariants_total": 4,
+      "lean_invariants": 2,
+      "formalizable_now": 2,
+      "readiness": 0.5857
+    },
+    {
+      "business_id": "biz.skill-platform",
+      "name": "影视 Skill 路由与验收平台",
+      "tasks_total": 5,
+      "by_tier": {
+        "T1": 4,
+        "T2": 1,
+        "T3": 0,
+        "T4": 0
+      },
+      "by_status": {
+        "ready": 3,
+        "scaffold": 1,
+        "planned": 1
+      },
+      "by_priority": {
+        "P0": 2,
+        "P1": 2,
+        "P2": 1,
+        "P3": 0
+      },
+      "clauses_total": 12,
+      "invariants_total": 1,
+      "lean_invariants": 0,
+      "formalizable_now": 3,
+      "readiness": 0.8364
+    },
+    {
+      "business_id": "biz.model-eval",
+      "name": "模型 / 供应商评测与内容质量",
+      "tasks_total": 4,
+      "by_tier": {
+        "T1": 2,
+        "T2": 2,
+        "T3": 0,
+        "T4": 0
+      },
+      "by_status": {
+        "ready": 2,
+        "scaffold": 1,
+        "planned": 1
+      },
+      "by_priority": {
+        "P0": 0,
+        "P1": 2,
+        "P2": 2,
+        "P3": 0
+      },
+      "clauses_total": 9,
+      "invariants_total": 1,
+      "lean_invariants": 0,
+      "formalizable_now": 2,
+      "readiness": 0.7
+    }
+  ]
+}

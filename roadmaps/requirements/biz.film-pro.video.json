@@ -1,0 +1,59 @@
+{
+  "requirement_id": "biz.film-pro.video.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 逐镜视频与成片时间轴",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "out/videos/*.mp4 + out/final.mp4",
+  "task": {
+    "task_id": "biz.film-pro.video",
+    "tags": [
+      "biz.film-pro",
+      "T2",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出至少一个逐镜视频",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/videos/*.mp4"
+      },
+      "evidence": {
+        "artifact": "out/videos/*.mp4"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "逐镜产物必须是 mp4",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "artifact_ext",
+        "exts": [
+          ".mp4"
+        ]
+      },
+      "evidence": {
+        "artifact": "out/videos/*.mp4"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "视频生成阶段步数不超过 60",
+      "kind": "process",
+      "severity": "warning",
+      "check": {
+        "type": "max_steps",
+        "value": 60
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

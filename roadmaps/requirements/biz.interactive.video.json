@@ -1,0 +1,48 @@
+{
+  "requirement_id": "biz.interactive.video.v0",
+  "title": "互动剧 / 互动叙事 / 逐片段视频与尾帧装配",
+  "version": "0.1",
+  "owner": "互动剧业务",
+  "deliverable": "out/videos/*.mp4",
+  "task": {
+    "task_id": "biz.interactive.video",
+    "tags": [
+      "biz.interactive",
+      "T2",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出逐片段视频",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/videos/*.mp4"
+      },
+      "evidence": {
+        "artifact": "out/videos/*.mp4"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "片段视频数量至少 1",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "artifact_count",
+        "pattern": "out/videos/*.mp4",
+        "min": 1
+      },
+      "evidence": {
+        "artifact": "out/videos/*.mp4"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

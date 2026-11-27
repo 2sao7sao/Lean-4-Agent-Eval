@@ -1,0 +1,78 @@
+{
+  "requirement_id": "biz.film-pro.storyboard.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 分镜脚本（镜头/时长/提示词/引用）",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "out/storyboard.json + 最终答案分镜表",
+  "task": {
+    "task_id": "biz.film-pro.storyboard",
+    "tags": [
+      "biz.film-pro",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/storyboard.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/storyboard.json"
+      },
+      "evidence": {
+        "artifact": "out/storyboard.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "镜头结构完整（durationSec/shots）",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/storyboard.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "durationSec",
+            "shots"
+          ],
+          "properties": {
+            "durationSec": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 300
+            },
+            "shots": {
+              "type": "array",
+              "minItems": 1
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "out/storyboard.json"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "最终答案必须包含分镜表",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_contains",
+        "pattern": "分镜"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

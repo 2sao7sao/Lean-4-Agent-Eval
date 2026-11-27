@@ -1,0 +1,59 @@
+{
+  "requirement_id": "biz.skill-platform.matrix.v0",
+  "title": "影视 Skill 路由与验收平台 / 测试矩阵 v3 manifest",
+  "version": "0.1",
+  "owner": "平台/评测",
+  "deliverable": "out/test_matrix.json",
+  "task": {
+    "task_id": "biz.skill-platform.matrix",
+    "tags": [
+      "biz.skill-platform",
+      "T1",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/test_matrix.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/test_matrix.json"
+      },
+      "evidence": {
+        "artifact": "out/test_matrix.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "矩阵至少 4 条用例",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/test_matrix.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "cases"
+          ],
+          "properties": {
+            "cases": {
+              "type": "array",
+              "minItems": 4
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "out/test_matrix.json"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

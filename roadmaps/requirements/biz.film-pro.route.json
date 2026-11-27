@@ -1,0 +1,47 @@
+{
+  "requirement_id": "biz.film-pro.route.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 四风格 skill 路由",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "final.answer / 工具调用中给出且仅给出一个风格 skill 名",
+  "task": {
+    "task_id": "biz.film-pro.route",
+    "tags": [
+      "biz.film-pro",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "最终答案必须包含四风格之一的 skill 名",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "movie-pro-(hongkong-classic|anime-aesthetic|dreamcore-vintage-style|ink-wash-animation-style)"
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "不得以无法判断/未命中收尾",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_not_contains",
+        "pattern": "无法判断"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

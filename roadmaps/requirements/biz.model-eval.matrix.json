@@ -1,0 +1,64 @@
+{
+  "requirement_id": "biz.model-eval.matrix.v0",
+  "title": "模型 / 供应商评测与内容质量 / benchmark 矩阵",
+  "version": "0.1",
+  "owner": "评测/采购",
+  "deliverable": "out/benchmark_matrix.json",
+  "task": {
+    "task_id": "biz.model-eval.matrix",
+    "tags": [
+      "biz.model-eval",
+      "T1",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/benchmark_matrix.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/benchmark_matrix.json"
+      },
+      "evidence": {
+        "artifact": "out/benchmark_matrix.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "矩阵含至少 2 个模型与 10 条 prompt",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/benchmark_matrix.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "models",
+            "prompts"
+          ],
+          "properties": {
+            "models": {
+              "type": "array",
+              "minItems": 2
+            },
+            "prompts": {
+              "type": "array",
+              "minItems": 10
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "out/benchmark_matrix.json"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

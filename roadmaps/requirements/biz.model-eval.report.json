@@ -1,0 +1,62 @@
+{
+  "requirement_id": "biz.model-eval.report.v0",
+  "title": "模型 / 供应商评测与内容质量 / 评测报告结构",
+  "version": "0.1",
+  "owner": "评测/采购",
+  "deliverable": "out/report.md",
+  "task": {
+    "task_id": "biz.model-eval.report",
+    "tags": [
+      "biz.model-eval",
+      "T1",
+      "P2"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/report.md",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/report.md"
+      },
+      "evidence": {
+        "artifact": "out/report.md"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "报告包含结论段",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_contains",
+        "path": "out/report.md",
+        "pattern": "结论"
+      },
+      "evidence": {
+        "artifact": "out/report.md"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "报告包含样本量",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_contains",
+        "path": "out/report.md",
+        "pattern": "样本量"
+      },
+      "evidence": {
+        "artifact": "out/report.md"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

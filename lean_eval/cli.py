@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .business import analyze_portfolio, load_portfolio, validate_portfolio, write_roadmaps
 from .config import PROFILES, load_config
 from .formalize import formalize as run_formalize
 from .lean_runner import doctor as lean_doctor
@@ -89,6 +90,14 @@ def build_parser() -> Any:
     formalize.add_argument("--json", action="store_true", help="输出 spec 证书 JSON")
     formalize.add_argument("--quiet", action="store_true", help="保留参数（formalize 总是打印结论摘要）")
     _add_config_args(formalize)
+
+    roadmap = sub.add_parser("roadmap", help="业务组合拆解 → 形式化任务矩阵 → Lean 路线图")
+    roadmap.add_argument("--portfolio", default="business/portfolio.json", help="业务组合 JSON 路径")
+    roadmap.add_argument("--out", default="roadmaps", help="路线图输出目录")
+    roadmap.add_argument("--check", action="store_true", help="只校验 portfolio，不写文件")
+    roadmap.add_argument("--no-requirements", action="store_true", help="不生成 requirement 骨架")
+    roadmap.add_argument("--json", action="store_true", help="输出分析 JSON")
+    _add_config_args(roadmap)
 
     init = sub.add_parser("init", help="生成一个可运行的评估工程模板")
     init.add_argument("--dir", default="my_eval", help="目标目录")
@@ -283,6 +292,53 @@ def cmd_formalize(args: Any) -> int:
     return EXIT_OK if result.valid else EXIT_FAIL
 
 
+def cmd_roadmap(args: Any) -> int:
+    try:
+        portfolio = load_portfolio(args.portfolio)
+    except ValueError as exc:
+        print("错误: " + str(exc), file=sys.stderr)
+        return EXIT_ERROR
+    errors, warnings = validate_portfolio(portfolio, root=Path("."))
+    for item in warnings:
+        if not getattr(args, "quiet", False):
+            print("警告: " + item, file=sys.stderr)
+    if errors:
+        print("portfolio 校验失败（" + str(len(errors)) + " 个 error）:", file=sys.stderr)
+        for item in errors[:20]:
+            print("  - " + item, file=sys.stderr)
+        return EXIT_ERROR
+    analysis = analyze_portfolio(portfolio)
+    if args.json:
+        print(json.dumps(analysis, ensure_ascii=False, indent=2))
+        return EXIT_OK
+    if args.check:
+        print("portfolio: " + str(portfolio.get("portfolio_id")) + "  OK")
+        print("业务线 " + str(analysis["businesses"]) + " · 任务 " + str(analysis["tasks_total"])
+              + " · 条款 " + str(analysis["clauses_total"])
+              + " · T1/T2/T3 = " + str(analysis["by_tier"].get("T1", 0)) + "/"
+              + str(analysis["by_tier"].get("T2", 0)) + "/" + str(analysis["by_tier"].get("T3", 0))
+              + " · Lean 不变量 " + str(analysis["lean_invariants"])
+              + " · 加权就绪度 " + str(round(analysis["readiness"] * 100, 1)) + "%")
+        return EXIT_OK
+    paths = write_roadmaps(portfolio, args.out, root=Path("."),
+                           include_requirements=not args.no_requirements)
+    print("业务组合: " + str(portfolio.get("portfolio_id")))
+    print("业务线 " + str(analysis["businesses"]) + " · 任务 " + str(analysis["tasks_total"])
+          + " · 条款 " + str(analysis["clauses_total"])
+          + " · T1/T2/T3 = " + str(analysis["by_tier"].get("T1", 0)) + "/"
+          + str(analysis["by_tier"].get("T2", 0)) + "/" + str(analysis["by_tier"].get("T3", 0))
+          + " · 加权就绪度 " + str(round(analysis["readiness"] * 100, 1)) + "%")
+    print("生成文件 " + str(len(paths)) + " 个：")
+    for name in ("portfolio", "analysis"):
+        if name in paths:
+            print("  " + name + ": " + paths[name])
+    print("  business 路线图: " + str(Path(args.out)))
+    if not args.no_requirements:
+        print("  requirement 骨架: " + str(Path(args.out) / "requirements"))
+    print("校验: python3 -m lean_eval roadmap --portfolio " + str(args.portfolio) + " --check")
+    return EXIT_OK
+
+
 def cmd_doctor(args: Any) -> int:
     cfg = _load_cfg(args)
     doc = lean_doctor(cfg)
@@ -437,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     handlers = {"run": cmd_run, "doctor": cmd_doctor, "check": cmd_check,
-                "init": cmd_init, "formalize": cmd_formalize}
+                "init": cmd_init, "formalize": cmd_formalize, "roadmap": cmd_roadmap}
     try:
         return handlers[args.command](args)
     except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:

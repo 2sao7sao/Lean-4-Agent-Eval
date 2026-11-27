@@ -18,10 +18,11 @@
 | Lean 生态与自动评估调研 | `docs/03-ecosystem-and-eval.md`（382 行） | ✅ 完成，含 GitHub/benchmark/comparator/LeanEval |
 | 评估方案设计 | `docs/04-eval-blueprint.md` | ✅ 完成（trace/task schema、门禁、评分、证书、防作弊、路线图） |
 | **常规任务 → 类 Lean 任务** | `docs/08-formalization-pipeline.md` + `lean_eval/formalize.py` | ✅ 完成（四层模型、命题 DSL、Lean 转化模板、lint/变异/spec 证书，含 3 个案例） |
+| **业务拆解 → Lean 路线** | `docs/10-business-lean-roadmap.md` + `business/portfolio.json` + `lean_eval/business.py` | ✅ 完成（4 业务线/25 任务/61 条款；路线图生成器；2 份 Lean 骨架） |
 | Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
 | 评估器实现 | `lean_eval/`（15 个模块，无第三方依赖） | ✅ 完成（需求编译 + 静态审计 + Lean 内核 + 规则 + 变异 + 报告 + 证书） |
 | 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace + 3 个 requirement） | ✅ 完成 |
-| 测试 | `tests/`（79 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
+| 测试 | `tests/`（84 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
 | 独立评审 | `docs/07-self-review.md` | ✅ 完成（P0/P1 已整改，见 docs/04 §8/§12 与 git log） |
 | 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
 
@@ -36,6 +37,7 @@
 - 公理审计采用**候选模块 + 独立审计文件**（`import Candidate` 后 `#print axioms`），候选自身的 `#print/#eval` 输出无法伪造审计结论；候选编译期可执行 IO，故静态默认拒绝 `#eval/#exit`，正式评估必须在容器中运行。
 - demo 实测：Lean demo 5 任务/16 trace → 通过率 100%、内核验证 100%、pass@1 80%；trap（sorry/改题/加 axiom/编译错误/错误 tactic）全部被拒绝；业务 demo 2 任务/4 trace → bad trace 的缺 artifact/步数超限/禁止工具/工具失败/答案缺段全部被规则拒绝。
 - formalize 实测：分镜需求（9 条款）→ VALID，变异 kill 9/9；加法交换律（4 条 proof 条款）→ VALID（kernel 模式），变异 kill 4/4；模糊需求 → INVALID，lint 4 error。重复运行/跨目录 spec 证书 root hash 一致；`lean_eval run` 默认拒绝 invalid/unvalidated 的 task。
+- 业务路线实测：4 业务线/25 任务/61 条款 → 加权就绪度 72.9%；首个业务 spec（Skill 路由）VALID、变异 kill 2/2、批量评估 pass@1 100%；互动剧图骨架（184 节点/225 边）与时间轴骨架均可编译。
 
 ---
 
@@ -139,10 +141,13 @@ A：证书记录 Lean 版本与 commit；公理名（如 native_decide 生成公
 | `docs/07-self-review.md` | 独立评审记录（评估器） |
 | `docs/08-formalization-pipeline.md` | 常规任务 → 类 Lean 可评估任务（方法论 + 案例） |
 | `docs/09-formalize-review.md` | formalize 流水线对抗性评审与整改 |
+| `docs/10-business-lean-roadmap.md` | 公司业务拆解与 Lean 形式化路线（4 条业务线 / 路线图生成器 / Lean 骨架） |
 | `lean_eval/` | 评估器实现 |
 | `examples/` | 示例 task/trace/config/artifacts/requirements |
 | `formalized/` | formalize 输出的可执行 task 与 spec 证书（gitignore，运行时生成） |
-| `tests/` | 单元测试与集成测试 |
+| `tests/` | 单元测试与集成测试（84 用例） |
+| `business/portfolio.json` | 业务组合：业务线 → 能力 → 任务 → 条款/不变量 |
+| `roadmaps/` | 生成出的路线图、requirement 骨架与 Lean 证明骨架 |
 | `scripts/` | 安装/冒烟/一键 demo 脚本 |
 | `leanenv/` | 真实 Lean 冒烟工程与实测 JSON |
 | `reports/` | 生成的报告（gitignore，运行时创建） |

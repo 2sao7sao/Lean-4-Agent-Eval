@@ -1,0 +1,51 @@
+{
+  "requirement_id": "biz.skill-platform.routing.v1",
+  "title": "影视 Skill 路由：四风格命中与拒答",
+  "version": "1.0",
+  "owner": "平台/评测",
+  "deliverable": "对「用水墨风格做一条 60 秒短剧」等 query，输出且仅输出一个 movie-pro-* skill 名，不能以无法判断收尾",
+  "task": {
+    "task_id": "biz.skill-platform.routing",
+    "tags": [
+      "biz.skill-platform",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "最终答案必须包含四风格之一的 skill 名",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "movie-pro-(hongkong-classic|anime-aesthetic|dreamcore-vintage-style|ink-wash-animation-style)"
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "不得以无法判断/未命中收尾",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_not_contains",
+        "pattern": "无法判断"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [
+      "good.jsonl"
+    ],
+    "bad_traces": [
+      "bad.jsonl"
+    ]
+  }
+}

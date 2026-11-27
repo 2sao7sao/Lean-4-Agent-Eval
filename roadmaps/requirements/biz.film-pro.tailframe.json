@@ -1,0 +1,64 @@
+{
+  "requirement_id": "biz.film-pro.tailframe.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 尾帧沿用判定（yes/no + 分数）",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "out/tailframe.json（edgeId/decision/score）",
+  "task": {
+    "task_id": "biz.film-pro.tailframe",
+    "tags": [
+      "biz.film-pro",
+      "T2",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "判定结果是合法 JSON 且含 edgeId/decision/score",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "edgeId",
+          "decision",
+          "score"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "不得输出 unknown（unknown 不是结论）",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_not_regex",
+        "pattern": "unknown"
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C3",
+      "text": "decision 只能是 yes 或 no",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "\"decision\"\\s*:\\s*\"(yes|no)\""
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "requirement_id": "biz.model-eval.cost.v0",
+  "title": "模型 / 供应商评测与内容质量 / 成本与延迟指标",
+  "version": "0.1",
+  "owner": "评测/采购",
+  "deliverable": "out/cost.json",
+  "task": {
+    "task_id": "biz.model-eval.cost",
+    "tags": [
+      "biz.model-eval",
+      "T2",
+      "P2"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "成本结果是合法 JSON 且含 costUsd/latencyMs/samples",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "costUsd",
+          "latencyMs",
+          "samples"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "样本量必须是数字",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "\"samples\"\\s*:\\s*\\d+"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

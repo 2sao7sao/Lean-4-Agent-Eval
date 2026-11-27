@@ -1,0 +1,62 @@
+{
+  "requirement_id": "biz.film-pro.script.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 剧本/分场（场次、角色、台词形态）",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "out/script.md",
+  "task": {
+    "task_id": "biz.film-pro.script",
+    "tags": [
+      "biz.film-pro",
+      "T1",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/script.md",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/script.md"
+      },
+      "evidence": {
+        "artifact": "out/script.md"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "剧本必须包含出场角色表",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_contains",
+        "path": "out/script.md",
+        "pattern": "出场角色"
+      },
+      "evidence": {
+        "artifact": "out/script.md"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "剧本必须使用画面/音效标记（⊿）",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_contains",
+        "path": "out/script.md",
+        "pattern": "⊿"
+      },
+      "evidence": {
+        "artifact": "out/script.md"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

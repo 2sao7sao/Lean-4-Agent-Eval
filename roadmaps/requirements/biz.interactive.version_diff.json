@@ -1,0 +1,51 @@
+{
+  "requirement_id": "biz.interactive.version_diff.v0",
+  "title": "互动剧 / 互动叙事 / 结构版本 diff 与回归",
+  "version": "0.1",
+  "owner": "互动剧业务",
+  "deliverable": "out/diff.json",
+  "task": {
+    "task_id": "biz.interactive.version_diff",
+    "tags": [
+      "biz.interactive",
+      "T2",
+      "P2"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "diff 结果是合法 JSON 且含 added/removed/changed",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "added",
+          "removed",
+          "changed"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "不得用 orphan 表示未处理差异",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_not_contains",
+        "pattern": "orphan"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

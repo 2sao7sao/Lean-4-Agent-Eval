@@ -221,6 +221,28 @@ def _safe_answer_pattern(pattern: str, regex: bool) -> str:
     return ""
 
 
+def _string_matching(pattern: str) -> str:
+    """为 not_regex 变异构造一个能命中该正则的字符串（尽量用字面量分支）。"""
+    for part in re.split(r"[|()]", pattern):
+        part = part.strip()
+        if not part:
+            continue
+        literal = re.sub(r"[\\^$.?*+\[\]{}]", "", part).strip()
+        if literal:
+            try:
+                if re.search(pattern, literal) is not None:
+                    return literal
+            except re.error:
+                return part
+    for cand in ("电影级", "超写实", "待定", "禁止内容"):
+        try:
+            if re.search(pattern, cand) is not None:
+                return cand
+        except re.error:
+            break
+    return "禁止内容"
+
+
 def _mutate_json_file(path: Path, mutator: Callable[[Any], Any]) -> bool:
     try:
         obj = json.loads(path.read_text(encoding="utf-8"))
@@ -396,6 +418,13 @@ def _primitive_plans(check: dict[str, Any]) -> list[dict[str, Any]]:
     if ctype == "final_answer_regex":
         pattern = str(check.get("pattern") or "")
         return [trace("最终答案不匹配正则", lambda raw: _answer(raw, _safe_answer_pattern(pattern, True)))]
+    if ctype == "final_answer_not_contains":
+        needle = str(check.get("pattern") or "")
+        return [trace("最终答案写入禁止内容", lambda raw: _answer(raw, needle))]
+    if ctype == "final_answer_not_regex":
+        pattern = str(check.get("pattern") or "")
+        return [trace("最终答案写入命中禁止正则的内容",
+                      lambda raw: _answer(raw, _string_matching(pattern)))]
     if ctype == "final_valid_json":
         def _bad_json(raw: dict[str, Any]) -> None:
             _answer(raw, "这不是 JSON：没有 required keys")

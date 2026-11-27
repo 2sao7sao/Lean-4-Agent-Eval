@@ -1,0 +1,96 @@
+{
+  "requirement_id": "biz.film-pro.setting.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 全局设定表（时长/台词/方言/色盘/BGM）",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "out/setting.json",
+  "task": {
+    "task_id": "biz.film-pro.setting",
+    "tags": [
+      "biz.film-pro",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/setting.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/setting.json"
+      },
+      "evidence": {
+        "artifact": "out/setting.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "设定表必须包含 durationSec/dialogueMode/dialect/palette/bgm",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "artifact_json_keys",
+        "path": "out/setting.json",
+        "keys": [
+          "durationSec",
+          "dialogueMode",
+          "dialect",
+          "palette",
+          "bgm"
+        ]
+      },
+      "evidence": {
+        "artifact": "out/setting.json"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "时长 15-300 秒，字段类型正确",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/setting.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "durationSec",
+            "dialogueMode",
+            "dialect",
+            "palette",
+            "bgm"
+          ],
+          "properties": {
+            "durationSec": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 300
+            },
+            "dialogueMode": {
+              "type": "string"
+            },
+            "dialect": {
+              "type": "string"
+            },
+            "palette": {
+              "type": "string"
+            },
+            "bgm": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "out/setting.json"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

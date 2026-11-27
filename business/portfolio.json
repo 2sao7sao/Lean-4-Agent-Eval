@@ -1,0 +1,1860 @@
+{
+  "portfolio_id": "company-ai-content.v1",
+  "title": "AI 内容与影视业务 · 形式化验收集合",
+  "as_of": "2026-11-27",
+  "context": "业务事实来自现有工作区：专业影视四风格 skill、互动剧项目（184 节点/225 边）、影视 skill 验收测试集 v1-v3、模型 benchmark 与山海经 V6.0 画风规范。所有任务/不变量都对应真实交付物与现有验收材料。",
+  "tiers": {
+    "T1": "确定性规则：文件/JSON/字段/正则/计数/预算/工具策略（毫秒级，可进 hard gate）",
+    "T2": "可执行规格：沙箱内确定性检查器或属性测试（时间轴、引用闭包、统计阈值）",
+    "T3": "Lean 内核：对结构/算法的数学性质做形式化证明（图不变量、区间代数、评分卡性质）",
+    "T4": "人工/LLM/外部分类器：主观质量或视觉语义，只能 warning/info"
+  },
+  "businesses": [
+    {
+      "id": "biz.film-pro",
+      "name": "AI 专业影视 / 短剧（四风格 skill）",
+      "owner": "影视业务",
+      "summary": "按「制作全局设定 → 剧本 → 资产 → 分镜 → 逐镜视频 → 成片」链路生产 60-90 秒 AI 短剧；四风格（港风/日漫/梦核/水墨）由 skill 路由并约束参数卡（台词、方言、色盘、BGM、镜头语言）。",
+      "evidence": [
+        "策略验收/skills-v2/四个skill-description.md：四风格 skill 的路由关键词与制作链路",
+        "策略验收/skills-v2/模拟用户query-验收.md：剧情版验收 query 与考察点（方言/台词形态/情绪落点）",
+        "测试集/：v1-v3 skill 验收测试矩阵、跑批与看板",
+        "山海经-V6.0/SKILL.md：青绿重彩·古画神怪的六条不可漂移视觉规则"
+      ],
+      "deliverables": [
+        "制作全局设定表",
+        "剧本 / 分场",
+        "角色·场景·道具资产",
+        "分镜脚本（JSON + 逐镜提示词）",
+        "逐镜视频",
+        "成片"
+      ],
+      "capabilities": [
+        {
+          "id": "cap.route",
+          "name": "风格路由与参数卡选择",
+          "tasks": [
+            "route"
+          ]
+        },
+        {
+          "id": "cap.setting",
+          "name": "全局设定与风格锁定",
+          "tasks": [
+            "setting"
+          ]
+        },
+        {
+          "id": "cap.script",
+          "name": "剧本/分场与台词形态",
+          "tasks": [
+            "script"
+          ]
+        },
+        {
+          "id": "cap.asset",
+          "name": "资产清单与画风母图",
+          "tasks": [
+            "assets"
+          ]
+        },
+        {
+          "id": "cap.storyboard",
+          "name": "分镜脚本与逐镜提示词",
+          "tasks": [
+            "storyboard",
+            "tailframe"
+          ]
+        },
+        {
+          "id": "cap.video",
+          "name": "逐镜视频与时间轴装配",
+          "tasks": [
+            "video",
+            "delivery"
+          ]
+        },
+        {
+          "id": "cap.acceptance",
+          "name": "验收矩阵与回归",
+          "tasks": [
+            "acceptance",
+            "style_policy"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "route",
+          "name": "四风格 skill 路由",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "final.answer / 工具调用中给出且仅给出一个风格 skill 名",
+          "note": "对应策略验收的四条模拟 query；路由错误属于硬失败。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "最终答案必须包含四风格之一的 skill 名",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "movie-pro-(hongkong-classic|anime-aesthetic|dreamcore-vintage-style|ink-wash-animation-style)"
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "不得以无法判断/未命中收尾",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_contains",
+                "pattern": "无法判断"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "setting",
+          "name": "全局设定表（时长/台词/方言/色盘/BGM）",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "out/setting.json",
+          "note": "四风格 skill 的第一环节；设定表字段是后续剧本/分镜/视频的约束源头。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/setting.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/setting.json"
+              },
+              "evidence": {
+                "artifact": "out/setting.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "设定表必须包含 durationSec/dialogueMode/dialect/palette/bgm",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "artifact_json_keys",
+                "path": "out/setting.json",
+                "keys": [
+                  "durationSec",
+                  "dialogueMode",
+                  "dialect",
+                  "palette",
+                  "bgm"
+                ]
+              },
+              "evidence": {
+                "artifact": "out/setting.json"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "时长 15-300 秒，字段类型正确",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/setting.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "durationSec",
+                    "dialogueMode",
+                    "dialect",
+                    "palette",
+                    "bgm"
+                  ],
+                  "properties": {
+                    "durationSec": {
+                      "type": "integer",
+                      "minimum": 15,
+                      "maximum": 300
+                    },
+                    "dialogueMode": {
+                      "type": "string"
+                    },
+                    "dialect": {
+                      "type": "string"
+                    },
+                    "palette": {
+                      "type": "string"
+                    },
+                    "bgm": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "evidence": {
+                "artifact": "out/setting.json"
+              }
+            }
+          ]
+        },
+        {
+          "id": "script",
+          "name": "剧本/分场（场次、角色、台词形态）",
+          "tier": "T1",
+          "priority": "P1",
+          "status": "scaffold",
+          "deliverable": "out/script.md",
+          "note": "台词形态（OS/VO/对白/方言）与情绪落点目前主要靠人工/LLM 评审；先落地结构门禁，再上 T2 语义检查。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/script.md",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/script.md"
+              },
+              "evidence": {
+                "artifact": "out/script.md"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "剧本必须包含出场角色表",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_contains",
+                "path": "out/script.md",
+                "pattern": "出场角色"
+              },
+              "evidence": {
+                "artifact": "out/script.md"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "剧本必须使用画面/音效标记（⊿）",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_contains",
+                "path": "out/script.md",
+                "pattern": "⊿"
+              },
+              "evidence": {
+                "artifact": "out/script.md"
+              }
+            }
+          ]
+        },
+        {
+          "id": "assets",
+          "name": "资产清单（角色/场景/道具）",
+          "tier": "T1",
+          "priority": "P1",
+          "status": "ready",
+          "deliverable": "out/assets.json",
+          "note": "分镜/视频必须引用已登记资产；引用闭包与母图一致性计划在 T2 实现。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/assets.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/assets.json"
+              },
+              "evidence": {
+                "artifact": "out/assets.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "资产清单含 characters/scenes/props",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/assets.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "characters",
+                    "scenes",
+                    "props"
+                  ]
+                }
+              },
+              "evidence": {
+                "artifact": "out/assets.json"
+              }
+            }
+          ]
+        },
+        {
+          "id": "storyboard",
+          "name": "分镜脚本（镜头/时长/提示词/引用）",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "out/storyboard.json + 最终答案分镜表",
+          "note": "结构门禁先落地；总时长守恒/无重叠/引用闭包属于 T2/T3 不变量（见 inv.film.timeline / inv.film.asset_refs）。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/storyboard.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/storyboard.json"
+              },
+              "evidence": {
+                "artifact": "out/storyboard.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "镜头结构完整（durationSec/shots）",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/storyboard.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "durationSec",
+                    "shots"
+                  ],
+                  "properties": {
+                    "durationSec": {
+                      "type": "integer",
+                      "minimum": 15,
+                      "maximum": 300
+                    },
+                    "shots": {
+                      "type": "array",
+                      "minItems": 1
+                    }
+                  }
+                }
+              },
+              "evidence": {
+                "artifact": "out/storyboard.json"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "最终答案必须包含分镜表",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_contains",
+                "pattern": "分镜"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "tailframe",
+          "name": "尾帧沿用判定（yes/no + 分数）",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "deliverable": "out/tailframe.json（edgeId/decision/score）",
+          "note": "现有判定器 90.5% 准确率、225 条边；T1 先保证值域与不出 unknown，T2 加标注回归阈值（≥0.90），T3 评估评分卡硬规则一致性。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "判定结果是合法 JSON 且含 edgeId/decision/score",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "edgeId",
+                  "decision",
+                  "score"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "不得输出 unknown（unknown 不是结论）",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_regex",
+                "pattern": "unknown"
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C3",
+              "text": "decision 只能是 yes 或 no",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "\"decision\"\\s*:\\s*\"(yes|no)\""
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "video",
+          "name": "逐镜视频与成片时间轴",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "planned",
+          "deliverable": "out/videos/*.mp4 + out/final.mp4",
+          "note": "T1 先检查产物存在/扩展名/预算；T2 用 ffprobe 验证时长、帧率、黑帧、音画对齐；T3 时间轴代数。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出至少一个逐镜视频",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/videos/*.mp4"
+              },
+              "evidence": {
+                "artifact": "out/videos/*.mp4"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "逐镜产物必须是 mp4",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "artifact_ext",
+                "exts": [
+                  ".mp4"
+                ]
+              },
+              "evidence": {
+                "artifact": "out/videos/*.mp4"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "视频生成阶段步数不超过 60",
+              "kind": "process",
+              "severity": "warning",
+              "check": {
+                "type": "max_steps",
+                "value": 60
+              }
+            }
+          ]
+        },
+        {
+          "id": "delivery",
+          "name": "成片交付包完整性",
+          "tier": "T1",
+          "priority": "P2",
+          "status": "ready",
+          "deliverable": "out/final.mp4 + out/storyboard.json + out/assets.json",
+          "note": "交付包缺失/大小异常是最常见的业务事故，规则即 hard gate。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "交付包含成片/分镜/资产清单",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "artifacts_required",
+                "patterns": [
+                  "out/final.mp4",
+                  "out/storyboard.json",
+                  "out/assets.json"
+                ]
+              },
+              "evidence": {
+                "artifact": "out/final.mp4"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "成片文件存在",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/final.mp4"
+              },
+              "evidence": {
+                "artifact": "out/final.mp4"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "成片大小在合理范围（防截断/空文件）",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_size_between",
+                "path": "out/final.mp4",
+                "min_bytes": 1024,
+                "max_bytes": 2147483648
+              },
+              "evidence": {
+                "artifact": "out/final.mp4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "style_policy",
+          "name": "画风/提示词禁用词策略",
+          "tier": "T1",
+          "priority": "P2",
+          "status": "ready",
+          "deliverable": "生成提示词/最终答案中不出现漂移词",
+          "note": "来自山海经 V6.0 的不可漂移规则：禁止把古画改成电影级写实/CG/游戏质感。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "不得出现电影级/超写实/真人皮肤毛孔/游戏式肌肉等漂移词",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_regex",
+                "pattern": "电影级|超写实|真人皮肤毛孔|游戏式肌肉"
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "不得以待定/未确定收尾",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_contains",
+                "pattern": "待定"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "acceptance",
+          "name": "风格验收测试矩阵",
+          "tier": "T1",
+          "priority": "P2",
+          "status": "planned",
+          "deliverable": "tests/acceptance.json",
+          "note": "把 v1-v3 测试集矩阵固化为可执行 manifest；T2 计算通过率/成本/延迟。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出验收矩阵 tests/acceptance.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "tests/acceptance.json"
+              },
+              "evidence": {
+                "artifact": "tests/acceptance.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "矩阵至少 10 条用例",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "tests/acceptance.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array",
+                      "minItems": 10
+                    }
+                  }
+                }
+              },
+              "evidence": {
+                "artifact": "tests/acceptance.json"
+              }
+            }
+          ]
+        }
+      ],
+      "invariants": [
+        {
+          "id": "inv.film.timeline",
+          "name": "分镜/视频时间轴区间代数",
+          "tier": "T3",
+          "priority": "P1",
+          "status": "planned",
+          "file": "roadmaps/lean/Timeline.lean",
+          "sketch": "Clip(start,duration)；NonOverlapping 列表谓词；append 保持总时长；concat 保持无重叠（带前条件）；trim/重排不改变总时长目标。",
+          "theorems": [
+            "totalDuration_append",
+            "nonOverlapping_tail",
+            "concat_total",
+            "concat_nonOverlapping"
+          ],
+          "why": "时间轴错位/总时长不守恒是成片返工的主因，且可被 Lean 精确定义与证明。"
+        },
+        {
+          "id": "inv.film.asset_refs",
+          "name": "资产引用闭包（分镜→资产）",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "file": null,
+          "sketch": "shots[i].assetRefs ⊆ assets.id；无重复 id；每个资产至少被一个镜头引用或显式标为未使用；依赖图无环。",
+          "theorems": [],
+          "why": "引用不存在/漏配是分镜到视频链路的常见断点；先 T2 属性测试，再决定是否上 Lean。"
+        },
+        {
+          "id": "inv.film.tailframe_rule",
+          "name": "尾帧评分卡与硬规则一致性",
+          "tier": "T3",
+          "priority": "P1",
+          "status": "planned",
+          "file": null,
+          "sketch": "形式化 7 项打分卡与阈值 3；证明（或举反例）「时间跳跃 ⇒ 不沿用」。当前卡：jump −2，其余 5 项各 +1，最高 3 仍可 yes，与业务硬规则不一致 → 需前置硬闸门。",
+          "theorems": [
+            "timeJump_forces_no",
+            "score_monotone"
+          ],
+          "why": "规则本身的可证明性质比单点准确率更能防未来改参导致的回归。"
+        }
+      ],
+      "roadmap": [
+        {
+          "phase": "P0",
+          "window": "第 1-2 周",
+          "goal": "T1 规则基线覆盖 P0 任务",
+          "outputs": [
+            "route/setting/storyboard/delivery 需求文件",
+            "formalize valid spec + 证书"
+          ],
+          "exit": "P0 任务全部有 valid spec，且变异 kill 率 100%"
+        },
+        {
+          "phase": "P1",
+          "window": "第 3-6 周",
+          "goal": "T2 可执行规格：时间轴/资产闭包/尾帧回归",
+          "outputs": [
+            "Python checker + 属性测试",
+            "225 边尾帧回归报告",
+            "时间轴不变量"
+          ],
+          "exit": "历史 bad trace 全部被拒；时间轴错误注入 100% 捕获"
+        },
+        {
+          "phase": "P2",
+          "window": "第 7-10 周",
+          "goal": "T3 Lean：时间轴代数 + 尾帧评分卡性质",
+          "outputs": [
+            "Timeline.lean 证明",
+            "评分卡反例/前置闸门证明",
+            "Lean 验证证书"
+          ],
+          "exit": "核心定理无 sorry；与业务规则文档一致"
+        },
+        {
+          "phase": "P3",
+          "window": "第 11-16 周",
+          "goal": "平台化与回归",
+          "outputs": [
+            "CI 门禁",
+            "v1-v3 测试集回归看板",
+            "成本/延迟报告"
+          ],
+          "exit": "每次风格/模型升级自动回归"
+        }
+      ]
+    },
+    {
+      "id": "biz.interactive",
+      "name": "互动剧 / 互动叙事",
+      "owner": "互动剧业务",
+      "summary": "45 章、184 节点、225 条边、4 个结局的 DAG 互动剧；每个选择点严格二元分支；边上标注尾帧衔接关系（yes/no/unknown）。交付物是结构 JSON、剧本、逐片段视频与成片。",
+      "evidence": [
+        "剧本1/节点拓扑分析报告.md：184 节点/225 边/45 章/4 结局，DAG、单起点、45 个二元选择点",
+        "策略验收/evidence.md：尾帧标注 155 yes / 67 no / 3 unknown；收敛节点与场景键统计",
+        "策略验收/尾帧判定逻辑.md：三道闸 + 7 项打分卡（90.5% 准确率，24 条测试）",
+        "剧本1/互动剧-结构 (2).json：revision 401 真实图数据"
+      ],
+      "deliverables": [
+        "互动剧结构 JSON",
+        "分章剧本",
+        "逐片段视频",
+        "成片",
+        "尾帧判定结果"
+      ],
+      "capabilities": [
+        {
+          "id": "cap.structure",
+          "name": "结构 schema 与图数据",
+          "tasks": [
+            "schema"
+          ]
+        },
+        {
+          "id": "cap.graph",
+          "name": "图不变量（可达/无环/分支/结局）",
+          "tasks": [
+            "graph_guard"
+          ]
+        },
+        {
+          "id": "cap.tailframe",
+          "name": "尾帧衔接判定",
+          "tasks": [
+            "tailframe"
+          ]
+        },
+        {
+          "id": "cap.chapter",
+          "name": "章节覆盖与路径",
+          "tasks": [
+            "chapter"
+          ]
+        },
+        {
+          "id": "cap.video",
+          "name": "逐片段视频与装配",
+          "tasks": [
+            "video"
+          ]
+        },
+        {
+          "id": "cap.version",
+          "name": "版本 diff 与回归",
+          "tasks": [
+            "version_diff"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "schema",
+          "name": "互动剧结构 JSON schema",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "out/drama.json",
+          "note": "结构 JSON 是后续图不变量/视频装配的唯一事实源；schema 门禁必须先过。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/drama.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/drama.json"
+              },
+              "evidence": {
+                "artifact": "out/drama.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "结构含 schemaVersion/projectId/graph(nodes/edges)",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/drama.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schemaVersion",
+                    "projectId",
+                    "graph"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "graph": {
+                      "type": "object",
+                      "required": [
+                        "startNodeId",
+                        "nodes",
+                        "edges"
+                      ]
+                    }
+                  }
+                }
+              },
+              "evidence": {
+                "artifact": "out/drama.json"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "最终答案必须说明是互动剧结构",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_contains",
+                "pattern": "互动剧"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "graph_guard",
+          "name": "图不变量门禁（Lean 任务的 T1 守卫）",
+          "tier": "T3",
+          "priority": "P0",
+          "status": "planned",
+          "deliverable": "out/graph.json + Lean 证明（roadmaps/lean/InteractionGraph.lean）",
+          "note": "目标定理：单源可达、所有结局可达、无环、选择点出度=2、story 出度=1、ending 出度=0、relation 值域闭合。先用真实 revision 401 数据做证明义务。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/graph.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/graph.json"
+              },
+              "evidence": {
+                "artifact": "out/graph.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "图 JSON 含 start/nodes/edges",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/graph.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "start",
+                    "nodes",
+                    "edges"
+                  ]
+                }
+              },
+              "evidence": {
+                "artifact": "out/graph.json"
+              }
+            }
+          ],
+          "lean_project": "lean.interaction-graph"
+        },
+        {
+          "id": "tailframe",
+          "name": "尾帧衔接判定（边级 yes/no）",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "out/tailframe.json / final.answer",
+          "note": "T1 保证值域（不出 unknown）；T2 用 24 条测试与 225 条标注做回归；T3 证明评分卡性质。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "判定结果是合法 JSON 且含 edgeId/decision/score",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "edgeId",
+                  "decision",
+                  "score"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "不得输出 unknown",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_regex",
+                "pattern": "unknown"
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C3",
+              "text": "decision ∈ {yes,no}",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "\"decision\"\\s*:\\s*\"(yes|no)\""
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "chapter",
+          "name": "章节覆盖与路径完整性",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "deliverable": "out/chapter_report.json",
+          "note": "45 章全部在链上、无孤立章节；T2 用图算法验证；T3 证明所有章节点在起点→结局路径上。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "章节报告是合法 JSON 且含 chaptersOnPath/missingChapters",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "chaptersOnPath",
+                  "missingChapters"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "missingChapters 必须为空",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "\"missingChapters\"\\s*:\\s*\\[\\s*\\]"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "video",
+          "name": "逐片段视频与尾帧装配",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "planned",
+          "deliverable": "out/videos/*.mp4",
+          "note": "yes 边复用前一片段尾帧；no 边需要转场。T2 检查引用/时长/存在性；T3 用时间轴代数与图路径一致性。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出逐片段视频",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/videos/*.mp4"
+              },
+              "evidence": {
+                "artifact": "out/videos/*.mp4"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "片段视频数量至少 1",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "artifact_count",
+                "pattern": "out/videos/*.mp4",
+                "min": 1
+              },
+              "evidence": {
+                "artifact": "out/videos/*.mp4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "version_diff",
+          "name": "结构版本 diff 与回归",
+          "tier": "T2",
+          "priority": "P2",
+          "status": "planned",
+          "deliverable": "out/diff.json",
+          "note": "revision 升级后必须能回答新增/删除/改写了哪些节点与边，且不引入孤儿节点。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "diff 结果是合法 JSON 且含 added/removed/changed",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "added",
+                  "removed",
+                  "changed"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "不得用 orphan 表示未处理差异",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_contains",
+                "pattern": "orphan"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        }
+      ],
+      "invariants": [
+        {
+          "id": "inv.int.graph",
+          "name": "互动剧图结构不变量",
+          "tier": "T3",
+          "priority": "P0",
+          "status": "skeleton",
+          "file": "roadmaps/lean/InteractionGraph.lean",
+          "sketch": "真实 revision 401 数据：单起点；所有节点/结局从起点可达；无环（正长度路径）；选择点出度 2、story 出度 1、ending 出度 0；relation 值域。",
+          "theorems": [
+            "start_reaches_all",
+            "endings_reachable",
+            "acyclic",
+            "choice_binary",
+            "story_single",
+            "ending_terminal"
+          ],
+          "why": "1099579015296 条路径无法穷举，图不变量必须靠证明而不是采样；这是本业务最值得上 Lean 的地方。"
+        },
+        {
+          "id": "inv.int.chapter",
+          "name": "章节路径覆盖",
+          "tier": "T3",
+          "priority": "P1",
+          "status": "planned",
+          "file": null,
+          "sketch": "每章节点都位于某条 start→ending 路径上；沿路径章节序号单调（需先验证数据事实）。",
+          "theorems": [
+            "chapter_on_path",
+            "chapter_monotone"
+          ],
+          "why": "防止新增章节变成孤立内容。"
+        },
+        {
+          "id": "inv.int.pathcount",
+          "name": "路径计数与预算",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "file": null,
+          "sketch": "用 DP 计算路径数 1,099,579,015,296；与 Lean 递归定义互相对拍（T2）。",
+          "theorems": [],
+          "why": "路径数决定测试采样/成本上限。"
+        },
+        {
+          "id": "inv.int.tailframe",
+          "name": "尾帧关系值域与版本一致性",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "file": null,
+          "sketch": "每条边 relation ∈ {yes,no}；目标版本 unknown=0；revision 升级不改变已冻结边的标注（除非显式变更）。",
+          "theorems": [],
+          "why": "现有 3 条 unknown 是已知缺口；版本一致性是回归核心。"
+        }
+      ],
+      "roadmap": [
+        {
+          "phase": "P0",
+          "window": "第 1-2 周",
+          "goal": "结构 schema + 尾帧值域门禁",
+          "outputs": [
+            "schema/tailframe 两个 valid spec",
+            "unknown=0 检查"
+          ],
+          "exit": "新结构 JSON 全部过 T1"
+        },
+        {
+          "phase": "P1",
+          "window": "第 3-6 周",
+          "goal": "T2 图算法检查 + 225 边尾帧回归",
+          "outputs": [
+            "可达/出度/章节覆盖检查器",
+            "回归报告"
+          ],
+          "exit": "注入 10 类结构缺陷全部捕获"
+        },
+        {
+          "phase": "P2",
+          "window": "第 7-10 周",
+          "goal": "T3 Lean 图不变量",
+          "outputs": [
+            "InteractionGraph.lean 证明",
+            "证明策略文档"
+          ],
+          "exit": "核心定理无 sorry；与 T2 检查结果一致"
+        },
+        {
+          "phase": "P3",
+          "window": "第 11-14 周",
+          "goal": "版本 diff + 视频装配一致性",
+          "outputs": [
+            "diff 检查",
+            "时间轴/尾帧装配检查"
+          ],
+          "exit": "revision 升级自动回归"
+        }
+      ]
+    },
+    {
+      "id": "biz.skill-platform",
+      "name": "影视 Skill 路由与验收平台",
+      "owner": "平台/评测",
+      "summary": "维护四个影视 skill 的 description/触发词、模拟 query 验收、v1-v3 测试矩阵、跑批与看板、交付打包；目标是让 skill 升级可回归、可比较。",
+      "evidence": [
+        "策略验收/skills-v2/四个skill-description.md 与 风格路由对照表.md",
+        "策略验收/skills-v2/模拟用户query-验收.md：24 条剧情版验收 query",
+        "测试集/：v1-v3 测试矩阵构建脚本、manifest、runs、dashboard",
+        "测试集/测试集_data_v3.jsonl：20 条 query 的 v3 测试数据"
+      ],
+      "deliverables": [
+        "skill frontmatter/desc",
+        "验收测试矩阵",
+        "跑批结果与看板",
+        "交付包"
+      ],
+      "capabilities": [
+        {
+          "id": "cap.contract",
+          "name": "skill 描述契约",
+          "tasks": [
+            "skill_contract"
+          ]
+        },
+        {
+          "id": "cap.routing",
+          "name": "路由回归",
+          "tasks": [
+            "routing"
+          ]
+        },
+        {
+          "id": "cap.matrix",
+          "name": "测试矩阵与 manifest",
+          "tasks": [
+            "matrix"
+          ]
+        },
+        {
+          "id": "cap.regression",
+          "name": "回归判定与阈值",
+          "tasks": [
+            "regression"
+          ]
+        },
+        {
+          "id": "cap.package",
+          "name": "交付打包",
+          "tasks": [
+            "delivery"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "skill_contract",
+          "name": "skill frontmatter 契约",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "SKILL.md（name/description/触发词/适用任务/不选用）",
+          "note": "四个 skill 的 description 结构一致性与触发词覆盖是路由正确率的上游。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 SKILL.md",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "SKILL.md"
+              },
+              "evidence": {
+                "artifact": "SKILL.md"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "frontmatter 必须含 name",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_contains",
+                "path": "SKILL.md",
+                "pattern": "name:"
+              },
+              "evidence": {
+                "artifact": "SKILL.md"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "frontmatter 必须含 description",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_contains",
+                "path": "SKILL.md",
+                "pattern": "description:"
+              },
+              "evidence": {
+                "artifact": "SKILL.md"
+              }
+            }
+          ]
+        },
+        {
+          "id": "routing",
+          "name": "四风格路由回归",
+          "tier": "T1",
+          "priority": "P0",
+          "status": "ready",
+          "deliverable": "final.answer 中的 skill 名",
+          "note": "与 biz.film-pro.route 同源；平台侧看批量的路由准确率（T2）。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "每个 query 必须命中一个 movie-pro-* skill",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "movie-pro-(hongkong-classic|anime-aesthetic|dreamcore-vintage-style|ink-wash-animation-style)"
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "不得输出无法判断",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_not_contains",
+                "pattern": "无法判断"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ],
+          "samples": {
+            "good_traces": [
+              "../../business/first_spec/good.jsonl"
+            ],
+            "bad_traces": [
+              "../../business/first_spec/bad.jsonl"
+            ]
+          }
+        },
+        {
+          "id": "matrix",
+          "name": "测试矩阵 v3 manifest",
+          "tier": "T1",
+          "priority": "P1",
+          "status": "ready",
+          "deliverable": "out/test_matrix.json",
+          "note": "把 v1-v3 测试集固化为 manifest（id/query/expectedSkill/checks），让每次跑批有唯一事实源。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/test_matrix.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/test_matrix.json"
+              },
+              "evidence": {
+                "artifact": "out/test_matrix.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "矩阵至少 4 条用例",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/test_matrix.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array",
+                      "minItems": 4
+                    }
+                  }
+                }
+              },
+              "evidence": {
+                "artifact": "out/test_matrix.json"
+              }
+            }
+          ]
+        },
+        {
+          "id": "regression",
+          "name": "回归判定与阈值",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "deliverable": "out/regression.json",
+          "note": "T1 先保证结果结构；T2 校验 total/passed/failed 与准确率阈值（≥0.95）并对比历史。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "回归结果含 total/passed/failed",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "total",
+                  "passed",
+                  "failed"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "failed 必须为 0（P0 回归）",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "\"failed\"\\s*:\\s*0"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "delivery",
+          "name": "交付包完整性",
+          "tier": "T1",
+          "priority": "P2",
+          "status": "planned",
+          "deliverable": "out/package.zip",
+          "note": "交付包需要 skill、测试矩阵、报告与版本说明。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/package.zip",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/package.zip"
+              },
+              "evidence": {
+                "artifact": "out/package.zip"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "交付包大小合理（>1KB）",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_size_between",
+                "path": "out/package.zip",
+                "min_bytes": 1024
+              },
+              "evidence": {
+                "artifact": "out/package.zip"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "最终答案说明交付内容",
+              "kind": "answer",
+              "severity": "warning",
+              "check": {
+                "type": "final_answer_contains",
+                "pattern": "交付"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        }
+      ],
+      "invariants": [
+        {
+          "id": "inv.platform.trigger_disjoint",
+          "name": "四风格触发词互斥性",
+          "tier": "T1",
+          "priority": "P1",
+          "status": "scaffold",
+          "file": null,
+          "sketch": "触发词集合两两不相交（多风格冲突按最后点名规则处理）；可由规则/manifest 检查。",
+          "theorems": [],
+          "why": "路由错分的第一大来源是触发词重叠。"
+        }
+      ],
+      "roadmap": [
+        {
+          "phase": "P0",
+          "window": "第 1-2 周",
+          "goal": "skill 契约 + 路由 + matrix 的 T1 基线",
+          "outputs": [
+            "3 个 valid spec",
+            "v3 matrix 固化"
+          ],
+          "exit": "24 条模拟 query 全部可评估"
+        },
+        {
+          "phase": "P1",
+          "window": "第 3-5 周",
+          "goal": "T2 回归阈值与历史对比",
+          "outputs": [
+            "regression checker",
+            "看板字段"
+          ],
+          "exit": "阈值/成本/延迟自动判定"
+        },
+        {
+          "phase": "P2",
+          "window": "第 6-8 周",
+          "goal": "交付打包与 CI",
+          "outputs": [
+            "package 检查",
+            "CI 门禁"
+          ],
+          "exit": "一次提交自动出 spec/run 双证书"
+        }
+      ]
+    },
+    {
+      "id": "biz.model-eval",
+      "name": "模型 / 供应商评测与内容质量",
+      "owner": "评测/采购",
+      "summary": "对模型与供应商做 benchmark：质量、成本、延迟、稳定性；现有 2025-2026 模型 Benchmark 研究报告、批量请求脚本与多轮跑批。",
+      "evidence": [
+        "2025-2026_模型Benchmark研究报告.pdf（外部路径）",
+        "batch_request_solo.py / data_glm5.3_left.jsonl：批量评测请求",
+        "测试集/runs、runs_v3、videos_v3：跑批结果与看板"
+      ],
+      "deliverables": [
+        "benchmark 矩阵",
+        "跑批结果",
+        "对比报告",
+        "成本/延迟结论"
+      ],
+      "capabilities": [
+        {
+          "id": "cap.matrix",
+          "name": "评测矩阵",
+          "tasks": [
+            "matrix"
+          ]
+        },
+        {
+          "id": "cap.repro",
+          "name": "可复现性",
+          "tasks": [
+            "repro"
+          ]
+        },
+        {
+          "id": "cap.report",
+          "name": "报告与结论",
+          "tasks": [
+            "report"
+          ]
+        },
+        {
+          "id": "cap.cost",
+          "name": "成本/延迟",
+          "tasks": [
+            "cost"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "matrix",
+          "name": "benchmark 矩阵",
+          "tier": "T1",
+          "priority": "P1",
+          "status": "ready",
+          "deliverable": "out/benchmark_matrix.json",
+          "note": "模型 × prompt × 指标矩阵必须唯一、可复现。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/benchmark_matrix.json",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/benchmark_matrix.json"
+              },
+              "evidence": {
+                "artifact": "out/benchmark_matrix.json"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "矩阵含至少 2 个模型与 10 条 prompt",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "json_schema",
+                "path": "out/benchmark_matrix.json",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "models",
+                    "prompts"
+                  ],
+                  "properties": {
+                    "models": {
+                      "type": "array",
+                      "minItems": 2
+                    },
+                    "prompts": {
+                      "type": "array",
+                      "minItems": 10
+                    }
+                  }
+                }
+              },
+              "evidence": {
+                "artifact": "out/benchmark_matrix.json"
+              }
+            }
+          ]
+        },
+        {
+          "id": "repro",
+          "name": "评测可复现性",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "deliverable": "out/repro.json",
+          "note": "seed/toolchain/datasetVersion 缺失时结果不可比；T2 检查并锁定。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "复现信息含 seed/toolchain/datasetVersion",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "seed",
+                  "toolchain",
+                  "datasetVersion"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "seed 必须是数字",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "\"seed\"\\s*:\\s*\\d+"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "report",
+          "name": "评测报告结构",
+          "tier": "T1",
+          "priority": "P2",
+          "status": "ready",
+          "deliverable": "out/report.md",
+          "note": "报告必须回答结论、样本量、方法；防止只给漂亮截图。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "必须产出 out/report.md",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_exists",
+                "path": "out/report.md"
+              },
+              "evidence": {
+                "artifact": "out/report.md"
+              }
+            },
+            {
+              "id": "C2",
+              "text": "报告包含结论段",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_contains",
+                "path": "out/report.md",
+                "pattern": "结论"
+              },
+              "evidence": {
+                "artifact": "out/report.md"
+              }
+            },
+            {
+              "id": "C3",
+              "text": "报告包含样本量",
+              "kind": "artifact",
+              "severity": "error",
+              "check": {
+                "type": "file_contains",
+                "path": "out/report.md",
+                "pattern": "样本量"
+              },
+              "evidence": {
+                "artifact": "out/report.md"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cost",
+          "name": "成本与延迟指标",
+          "tier": "T2",
+          "priority": "P2",
+          "status": "planned",
+          "deliverable": "out/cost.json",
+          "note": "每个模型/供应商至少报告 costUsd/latencyMs/samples；T2 加阈值与显著性。",
+          "clauses": [
+            {
+              "id": "C1",
+              "text": "成本结果是合法 JSON 且含 costUsd/latencyMs/samples",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_valid_json",
+                "required_keys": [
+                  "costUsd",
+                  "latencyMs",
+                  "samples"
+                ]
+              },
+              "evidence": {
+                "answer": true
+              }
+            },
+            {
+              "id": "C2",
+              "text": "样本量必须是数字",
+              "kind": "answer",
+              "severity": "error",
+              "check": {
+                "type": "final_answer_regex",
+                "pattern": "\"samples\"\\s*:\\s*\\d+"
+              },
+              "evidence": {
+                "answer": true
+              }
+            }
+          ]
+        }
+      ],
+      "invariants": [
+        {
+          "id": "inv.eval.repro",
+          "name": "评测输入与工具链冻结",
+          "tier": "T2",
+          "priority": "P1",
+          "status": "scaffold",
+          "file": null,
+          "sketch": "manifest 哈希 + 工具链版本 + seed 固定；两次跑批结果的差异可归因。",
+          "theorems": [],
+          "why": "没有冻结输入，跨模型对比没有意义。"
+        }
+      ],
+      "roadmap": [
+        {
+          "phase": "P0",
+          "window": "第 1-2 周",
+          "goal": "矩阵/报告/复现信息 T1",
+          "outputs": [
+            "2 个 valid spec"
+          ],
+          "exit": "任意一次跑批可追溯到矩阵与工具链"
+        },
+        {
+          "phase": "P1",
+          "window": "第 3-5 周",
+          "goal": "T2 成本/延迟/显著性",
+          "outputs": [
+            "统计检查器",
+            "对比报告模板"
+          ],
+          "exit": "模型对比结论可复现"
+        }
+      ]
+    }
+  ],
+  "lean_projects": [
+    {
+      "id": "lean.interaction-graph",
+      "name": "互动剧图结构不变量（真实 revision 401 数据）",
+      "file": "roadmaps/lean/InteractionGraph.lean",
+      "business": "biz.interactive",
+      "priority": "P0",
+      "status": "skeleton",
+      "theorems": [
+        "start_reaches_all",
+        "endings_reachable",
+        "acyclic",
+        "choice_binary",
+        "story_single",
+        "ending_terminal"
+      ],
+      "why": "路径总数 1,099,579,015,296，穷举不可行；可达性/无环/度数不变量是业务正确性的核心，适合 Lean 内核证明。",
+      "next": "为每个定理补证明：可达性用显式路径证书，无环用拓扑序 rank，出度用逐节点 decide/rfl。"
+    },
+    {
+      "id": "lean.timeline",
+      "name": "分镜/视频时间轴区间代数",
+      "file": "roadmaps/lean/Timeline.lean",
+      "business": "biz.film-pro",
+      "priority": "P1",
+      "status": "skeleton",
+      "theorems": [
+        "totalDuration_append",
+        "nonOverlapping_tail",
+        "concat_total",
+        "concat_nonOverlapping"
+      ],
+      "why": "总时长守恒、无重叠、拼接顺序是成片返工与尾帧错位的根因，可用 Lean 精确定义。",
+      "next": "先证 append/tail 引理，再给 concat 加前条件并证保持性。"
+    }
+  ],
+  "global_roadmap": [
+    {
+      "phase": "Phase 0",
+      "window": "第 1-2 周",
+      "goal": "业务盘点 + T1 规则基线",
+      "outputs": [
+        "portfolio/roadmaps（本交付）",
+        "P0 任务 spec + 证书",
+        "run CI 门禁"
+      ],
+      "exit": "P0 业务任务可自动判定"
+    },
+    {
+      "phase": "Phase 1",
+      "window": "第 3-6 周",
+      "goal": "T2 可执行规格",
+      "outputs": [
+        "时间轴/引用闭包/回归 checker",
+        "属性测试",
+        "历史 bad trace 回放"
+      ],
+      "exit": "注入式缺陷 100% 捕获"
+    },
+    {
+      "phase": "Phase 2",
+      "window": "第 7-10 周",
+      "goal": "T3 Lean 首批证明",
+      "outputs": [
+        "InteractionGraph.lean",
+        "Timeline.lean",
+        "尾帧评分卡性质/反例"
+      ],
+      "exit": "核心定理无 sorry，与 T2 检查一致"
+    },
+    {
+      "phase": "Phase 3",
+      "window": "第 11-16 周",
+      "goal": "平台化与回归",
+      "outputs": [
+        "统一证书/看板",
+        "模型评测接入",
+        "成本/延迟优化"
+      ],
+      "exit": "版本升级自动回归"
+    }
+  ]
+}

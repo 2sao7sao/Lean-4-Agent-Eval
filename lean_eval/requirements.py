@@ -52,7 +52,8 @@ TIER = {
 RULE_CHECK_TYPES = {
     "file_exists", "file_absent", "artifacts_required", "artifact_ext",
     "artifact_json_keys", "json_schema", "artifact_count", "file_size_between",
-    "file_contains", "final_answer_contains", "final_answer_regex", "final_valid_json",
+    "file_contains", "final_answer_contains", "final_answer_regex",
+    "final_answer_not_contains", "final_answer_not_regex", "final_valid_json",
     "max_steps", "max_tokens", "max_duration_sec",
     "required_tools", "forbidden_tools", "no_error_tool_calls", "trace_metadata_equals",
     "all_of", "any_of", "not",
@@ -85,6 +86,8 @@ REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "file_contains": ("path", "pattern"),
     "final_answer_contains": ("pattern",),
     "final_answer_regex": ("pattern",),
+    "final_answer_not_contains": ("pattern",),
+    "final_answer_not_regex": ("pattern",),
     "max_steps": ("value",),
     "max_tokens": ("value",),
     "max_duration_sec": ("value",),
@@ -155,20 +158,29 @@ def lint_check_strength(check: Any, prefix: str = "", depth: int = 0) -> list[tu
         if len(pattern.strip()) < 2:
             findings.append(("error", "weak_predicate",
                              prefix + "final_answer_contains 模式过短/仅空白，几乎任意答案都能通过"))
-    elif ctype == "final_answer_regex":
+    elif ctype in {"final_answer_regex", "final_answer_not_regex"}:
         pattern = str(check.get("pattern") or "")
         try:
             compiled = re.compile(pattern)
             if compiled.search("") is not None:
-                findings.append(("error", "weak_predicate",
-                                 prefix + "该正则对空字符串也成立，无法区分好坏答案"))
-            elif pattern.strip() in {".", ".*", ".+", "..", "\S", "\w", "[a-z]", "[A-Za-z]", "[0-9]"}:
+                if ctype == "final_answer_regex":
+                    findings.append(("error", "weak_predicate",
+                                     prefix + "该正则对空字符串也成立，无法区分好坏答案"))
+                else:
+                    findings.append(("error", "weak_predicate",
+                                     prefix + "该 not_regex 对空字符串也成立，会拒绝一切答案"))
+            elif pattern.strip() in {".", ".*", ".+", "..", r"\S", r"\w", "[a-z]", "[A-Za-z]", "[0-9]"}:
                 findings.append(("error", "weak_predicate",
                                  prefix + "该正则过宽（可匹配大量无关文本）"))
             elif len(pattern.strip()) < 3:
                 findings.append(("warning", "weak_predicate", prefix + "正则过短，可能过宽"))
         except re.error:
             pass
+    elif ctype == "final_answer_not_contains":
+        pattern = str(check.get("pattern") or "")
+        if len(pattern.strip()) < 2:
+            findings.append(("error", "weak_predicate",
+                             prefix + "final_answer_not_contains 模式过短/仅空白，几乎会拒绝一切答案"))
     return findings
 
 
@@ -282,7 +294,7 @@ def validate_check(check: Any, prefix: str = "") -> list[str]:
     for field_name in REQUIRED_FIELDS.get(ctype, ()):
         if check.get(field_name) in (None, "", []):
             errors.append(prefix + ctype + " 缺少参数 " + field_name)
-    if ctype == "final_answer_regex":
+    if ctype in {"final_answer_regex", "final_answer_not_regex"}:
         try:
             re.compile(str(check.get("pattern") or ""))
         except re.error as exc:
