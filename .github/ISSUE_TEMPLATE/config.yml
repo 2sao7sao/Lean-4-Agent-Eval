@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Verification Scope & Boundaries
+    url: https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/docs/verification-boundary.md
+    about: Check what the current M0–M2 prototype and Lean verdict model do and do not prove.
+  - name: M3 Roadmap Tracker (Issue #1)
+    url: https://github.com/2sao7sao/Lean-4-Agent-Eval/issues/1
+    about: Follow or contribute to real file inspection and runner-boundary trace capture.
