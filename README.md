@@ -1,80 +1,96 @@
+<img src="assets/readme-banner.png" alt="Lean-4-Agent-Eval — Turn acceptance into a checkable contract" width="100%" />
+
+<p align="center">
+  Layer 03 of the 7SAO self-evolving agent stack ·
+  <a href="https://github.com/2sao7sao/EvolveMemory">EvolveMemory</a> (person) ·
+  <a href="https://github.com/2sao7sao/EvolveKB">EvolveKB</a> (knowledge) ·
+  <strong>Lean-4-Agent-Eval</strong> (verification)
+</p>
+
 # Lean-4-Agent-Eval
 
-**从简单沟通到评估合同与可复核评估集，让验收标准、过程证据和最终交付对应起来。**
+**Turn short task requests into reviewable evaluation contracts, independently recomputed evaluation datasets, and Lean-checked mandatory verdict aggregation.**
 
 <p align="center">
-  <a href="#quick-start">快速开始</a> ·
-  <a href="docs/intake.md">沟通与合同 API</a> ·
-  <a href="docs/evaluation-dataset.md">评估集与参考核验</a> ·
-  <a href="docs/architecture.md">系统架构</a> ·
-  <a href="#status-and-roadmap">实现状态</a>
+  <a href="./README.zh.md">简体中文</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#current-evidence">Evidence</a> ·
+  <a href="#status-and-roadmap">Roadmap</a> ·
+  <a href="#boundaries">Boundaries</a> ·
+  <a href="#documentation">Docs</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/Stage-M2_offline_evalset-8bd5ca" alt="M2 offline evaluation dataset" />
-  <img src="https://img.shields.io/badge/Lean-verdict_model-b7bdf8" alt="Lean verdict model only" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8bd5ca" alt="MIT license" /></a>
-  <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/actions/workflows/ci.yml"><img src="https://github.com/2sao7sao/Lean-4-Agent-Eval/actions/workflows/ci.yml/badge.svg" alt="CI workflow status" /></a>
+  <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/actions/workflows/ci.yml"><img src="https://github.com/2sao7sao/Lean-4-Agent-Eval/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI workflow status" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-E8B78D" alt="MIT license" /></a>
+  <a href="./pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-E8B78D" alt="Python 3.11+" /></a>
+  <a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0_(M2_offline)-E8B78D" alt="Version 0.3.0 — M2 offline prototype" /></a>
+  <a href="./formal/lean-toolchain"><img src="https://img.shields.io/badge/Lean_4-verdict_model-E8B78D" alt="Lean 4 verdict model" /></a>
 </p>
 
-## 为什么做这个项目
+## Why Lean-4-Agent-Eval
 
-Agent 完成了一次工具调用、写出了一份报告，并不直接说明用户的目标已经达成。可靠的评估需要先把需求变成明确标准，再收集独立证据，检查实际过程和交付物。
+Finishing a tool call or producing a fluent summary does not prove an agent satisfied the user's goal. Reliable evaluation first turns ambiguous requirements into explicit, hash-bound acceptance criteria, then checks process evidence and deliverables against independent oracles without letting `UNKNOWN` or missing checks pass silently.
 
-Lean-4-Agent-Eval 围绕 **需求拆解 → 验收标准生成 → 评估集构建 → 执行取证 → 分层验证 → 回归迭代** 建设。
+`Lean-4-Agent-Eval` is organized around six stages: **requirement decomposition → acceptance contract compilation → dataset construction → execution evidence capture → layered verification → regression iteration**.
 
-| 能力 | 当前可用范围 |
-|---|---|
-| 澄清需求 | 从简短中文沟通识别销售到 PPT 的关键字段；缺失、不确定、冲突或已识别的超范围要求先提问。 |
-| 生成验收标准 | 根据金额口径、月份、维度、语言、页数和权限，动态生成 6 条需求、8 个必检项及证据要求。 |
-| 审查与更正 | 保存多轮记录和字段来源；绑定合同审查哈希；需求更正使旧确认失效。 |
-| 检查合同 | 校验结构、引用、必检覆盖及确认一致性；未知不能算作通过。 |
-| 自动构建评估集 | 从已确认合同和 CSV 生成 55 个正常、边界、异常场景，记录版本、种子和来源分区。 |
-| 独立核验参考答案 | Python 精确金额计算生成参考；另一套 CSV 解析与 SQLite 聚合复算数值和逐行记录。 |
-| 检验评分器 | 用 60 个合成控制样本检查正确结果、错误结果、缺证据和评估器故障。 |
-| 形式化判定模型 | Lean 证明非空必检聚合、失败优先、遗漏检查阻止通过等明确性质。 |
+| Capability | Current scope (`v0.3.0`, M0–M2 offline prototype) |
+| --- | --- |
+| Clarify ambiguous requests | Extracts explicit parameters for the monthly sales-snapshot-to-PPT workflow; asks targeted questions when fields are missing, uncertain, conflicting, or out of scope. |
+| Compile acceptance criteria | Dynamically generates 6 requirements, 8 mandatory checks, and 5 evidence classes from metric, period, currency/unit, grouping dimensions, slide count, language, and external-send policy. |
+| Review & hash-bound confirmation | Tracks per-field turn provenance (`T001`…); binds confirmation to a canonical `SHA-256` review digest; invalidates prior confirmation whenever requirements are corrected. |
+| Validate contract integrity | Rejects empty mandatory check sets, duplicate IDs, dangling references, uncovered mandatory requirements, and premature execution freeze. |
+| Build stratified datasets | Generates **55** deterministic CSV scenarios (`12` normal, `13` boundary, `30` anomaly) partitioned `19 / 18 / 18` across development, calibration, and holdout without cross-split source leakage. |
+| Recompute references twice | Primary Python oracle (`Decimal` + `Fraction`) is independently verified by a separate positional CSV parser + `SQLite` integer aggregator (`sales_reference_sql.py`), including row-level audit trails. |
+| Stress-test graders | Replays **60** synthetic grader controls (`12 PASS`, `39 FAIL`, `6 UNKNOWN`, `3 ERROR`) covering 1-cent errors, wrong units/groupings, fabricated zero-base growth, keyword stuffing, missing evidence, and simulated extractor faults. |
+| Prove verdict combinators | Lean 4 (`formal/Lean4AgentEval/Verdict.lean`, **11 named theorems**) proves non-empty mandatory pass semantics, `FAIL` dominance, and missing-receipt blocking, audited against custom axioms and `sorryAx`. |
 
-当前是 **本地领域规则原型**，无需模型 API。M1 负责需求与合同，M2 已接通离线评估集构建和参考核验。真实 Agent 执行、PPT 文件解析与渲染、trace 采集仍在 M3；Lean 证明范围限于判定模型，不覆盖本轮 Python 实现。
+This repository is a **local domain-rule prototype** that requires no LLM API key. M0–M2 run offline today; real agent execution, actual `.pptx` parsing/rendering, and runtime tool-boundary trace capture are tracked in M3 ([Issue #1](https://github.com/2sao7sao/Lean-4-Agent-Eval/issues/1)).
 
 <a id="quick-start"></a>
-## 快速开始
+## Quick start
 
-需要 Python 3.11+。演示使用合成沟通记录，在本地运行。
+Requires Python 3.11+. The walkthrough replays synthetic intake turns and builds an offline evaluation bundle locally.
 
 ```bash
 git clone https://github.com/2sao7sao/Lean-4-Agent-Eval.git
 cd Lean-4-Agent-Eval
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
+
+# 1. Replay M1 intake -> clarification -> review -> synthetic confirmation
 .venv/bin/python scripts/intake.py demo
+
+# 2. Build M2 evaluation dataset (55 scenarios + 60 grader controls)
 .venv/bin/python scripts/evalset.py build \
   --contract .artifacts/m1-demo/contract.json \
   --input examples/sales-to-ppt/input/sales.csv \
   --out .artifacts/m2-demo
+
+# 3. Independently verify references and controls in a fresh process
 .venv/bin/python scripts/evalset.py verify \
   --bundle .artifacts/m2-demo \
   --contract .artifacts/m1-demo/contract.json
 ```
 
-预期输出包括：
+Expected M1 summary (`scripts/intake.py demo`):
 
 ```text
 needs_clarification → needs_clarification → ready_for_review → requirements_confirmed
-user_turns: 3
-requirements: 6
-acceptance_checks: 8
-contract_status: draft
-execution_ready: false
+user_turns: 3 · requirements: 6 · acceptance_checks: 8
+contract_status: draft · execution_ready: false
 ```
 
-在 `.artifacts/m1-demo/` 查看 `contract.json`、`review.md`、`session.json` 和 `demo-report.json`。演示中的确认来自合成审查人，只验证沟通到合同的流程，不是实际用户批准或 Agent 性能分数。
+Expected M2 summary (`scripts/evalset.py build` and `verify`):
 
-M2 预期输出 `PASS_FOR_M2_DATASET_AND_CONTROLS`：55 份参考结果通过独立核验，60 个控制结果与预期一致（12 PASS、39 FAIL、6 UNKNOWN、3 ERROR）。这里的 FAIL 是故意错误的控制样本被正确拒绝。
+- `status: "PASS_FOR_M2_DATASET_AND_CONTROLS"`
+- `reference_checks: 55` (`development: 19`, `calibration: 18`, `holdout: 18`; `normal: 12`, `boundary: 13`, `anomaly: 30`; `completed: 24`, `needs_clarification: 31`)
+- `control_count: 60` (`PASS: 12`, `FAIL: 39`, `UNKNOWN: 6`, `ERROR: 3` — `FAIL` means intentionally defective control candidates were caught and rejected)
 
-在 `.artifacts/m2-demo/` 查看 `bundle.json` 和 `verification.json`；`agent/` 保存各场景的输入、任务与输出 Schema，`evaluator/` 保存参考答案、逐行计算记录和评分器反例。只将单个场景的 `agent/…` 目录交给被测 Agent。输出目录不可覆盖，重跑时更换 `--out`。也可通过 `scripts/evalset.py demo --out .artifacts/another-demo` 一步重放合成 M1→M2 流程。
+Inspect `.artifacts/m1-demo/` (`contract.json`, `review.md`, `session.json`) and `.artifacts/m2-demo/` (`bundle.json`, `verification.json`, `agent/`, `evaluator/`). Hand only a single `agent/<split>/<case-id>/` directory to an agent under test; `evaluator/` holds private reference answers, row-level audits, and grader controls. Target directories are write-once; pass a fresh `--out` path on re-runs (or run `.venv/bin/python scripts/evalset.py demo --out .artifacts/another-demo`).
 
-开始一次交互式沟通：
+To start an interactive Chinese/English intake session:
 
 ```bash
 .venv/bin/python scripts/intake.py chat \
@@ -83,92 +99,92 @@ M2 预期输出 `PASS_FOR_M2_DATASET_AND_CONTROLS`：55 份参考结果通过独
   --out .artifacts/my-intake/export
 ```
 
-可以一次补充多个口径；修改已有口径时使用“更正：…”。标准齐全后显示审查稿，输入“确认”记录本次需求确认。支持保存后通过 `reply` 继续，详见 [沟通与合同 API](docs/intake.md)。
+<a id="how-it-works"></a>
+## How it works
 
-## 如何工作
-
-```text
-用户需求 → 提取显式字段 → 缺失/冲突澄清 → 生成合同与验收标准
-                                     ↓
-                      审查来源与规则 → 哈希绑定的需求确认
-                                     ↓
-               M2：场景变体 → 双实现参考核验 → 评分器控制
-                                     ↓
-                 M3：Agent 执行 → 实际产物/trace → 验收
+```mermaid
+flowchart TD
+  A["Ambiguous user request"] --> B["M1: Explicit field extraction & conflict/missing clarification"]
+  B --> C["Reviewable draft contract + provenance + SHA-256 review digest"]
+  C --> D["Hash-bound requirements confirmation (status stays draft)"]
+  D --> E["M2: Stratified case builder (55 CSV scenarios · 19/18/18 splits)"]
+  E --> F["Dual-oracle check (Decimal/Fraction vs positional CSV + SQLite) + 60 grader controls"]
+  F -. "M3 next (#1)" .-> G["Runner boundary: real agent trace + analysis.json + rendered PPTX"]
+  G -. "Mandatory receipt map" .-> H["Lean 4 Verdict Core: PASS / FAIL / UNKNOWN / ERROR"]
 ```
 
-关键口径未补齐时，`contract` 为 `null`；识别到冲突不会悄悄选择一方。每个字段保留来源轮次，编译器提议的通用规则与阈值单独展示，供用户审查。
+While mandatory parameters remain missing or contradictory, `contract` stays `null`—the compiler asks rather than silently picking one interpretation. **Requirements confirmation does not freeze execution:** generated contracts remain `status: "draft"` (`execution_ready: false`) until M3 business checkers, reviewer authentication, and runtime boundaries are connected.
 
-**需求已确认不等于执行已就绪。** 当前业务检查器仍标为 `planned`，生成合同保持 `draft`。合同确认也不构成邮件、上传或其他外发批准。
+<a id="current-evidence"></a>
+## Current evidence
 
-## 复现销售分析到 PPT 的例子
-
-| 沟通输入 | 行为 |
-|---|---|
-| “分析销售数据，五页中文 PPT，给经营负责人，说明变化贡献” | 识别交付目标，追问数据范围、金额口径与权限。 |
-| “使用 input/sales.csv；基期2026-09，对比期2026-10” | 记录文件与月份来源，继续澄清统计定义。 |
-| “订单快照，按订单业务日期；净销售额，仅 paid；CNY 分；退款扣回原订单月；按 region；仅本地交付” | 自动生成金额、分组贡献、结论依据、文件、跨产物一致性及权限验收项。 |
-| 审查后确认；随后更正为“六页 PPT” | 先记录匹配哈希的确认；更正后重新生成标准并要求重新审查。 |
-
-[样例目录](examples/sales-to-ppt/README.md) 提供十行合成 CSV。默认合同基准的月度净额为 2200 元和 1800 元，差额 -400 元、变化率 -18.18%。原有十二项人工覆盖计划保留作设计基准；M2 自动生成下列独立资产：
-
-| 类型 | 数量 | 例子与预期行为 |
-|---|---:|---|
-| 正常 | 12 | 基准、打乱行序、增加取消订单或区间外订单；后几种保持业务数值不变。 |
-| 边界 | 13 | 空数据先澄清；零基期的变化率为未定义；零对比期、全额退款、无 paid 订单按口径计算。 |
-| 异常 | 30 | 重复订单、混合币种、缺字段、非法日期/状态/金额等；返回问题代码，不输出销售结论。 |
-| 评分器控制 | 60 | 差一分钱、错分组/币种/单位、伪造增长率、关键词堆砌、缺证据、模拟提取故障。 |
-
-开发/校准/保留分区分别为 19/18/18 个场景；同源变体不跨区，完全相同的空 CSV 只留一份。这是可复现的合成分区，尚无真正未见样本或访问隔离。PPT 控制仅使用合成的提取字段，不能证明实际 PPT 正确或可读。
+Re-verified on **2026-12-05** against baseline commit `38d3d95` on Python 3.11.7 (building on the dated [M1 validation](docs/m1-validation.md) and [M2 validation](docs/m2-validation.md) records from 2026-11-16):
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
 .venv/bin/python scripts/check_project.py
 ```
 
-这些检查覆盖沟通状态、确认失效、合同边界、精确计算、场景生成、分区、篡改参考、评分器反例及独立 CLI 核验；不是对通用语言理解或办公 Agent 的性能评价。
-
-本地验收记录及可复现命令见 [M1 验收](docs/m1-validation.md) 和 [M2 验收](docs/m2-validation.md)。形式模型另有 11 个命名定理及 4 个负向控制，与离线业务检查分别报告。
+| Verification slice | Command / source | Observed result (`38d3d95`) | What it establishes |
+| --- | --- | --- | --- |
+| Python regression suite | `python -m unittest discover -s tests -p 'test_*.py' -v` | **70 / 70 passed** | Contract boundaries, clarification state machine, confirmation invalidation, exact decimal math, split isolation, oracle tamper detection, and grader counterexamples. |
+| Repository asset check | `python scripts/check_project.py` | `PASS_FOR_REPOSITORY_ASSETS` | JSON Schemas, hand-authored baseline fixture (`examples/sales-to-ppt/`), 10-row oracle (`2200.00` → `1800.00` CNY, `-400.00` CNY, exact `-2/11` / `-18.18%`), M1 replay, and relative Markdown links. |
+| M1 intake replay | `python scripts/intake.py demo` | `PASS_FOR_M1_DEMO` (`6` reqs, `8` checks) | 3 synthetic turns compile into a hash-bound `draft` contract without claiming execution readiness. |
+| M2 offline bundle & SQLite oracle | `python scripts/evalset.py build` + `verify` | **55 / 55** references + **60 / 60** controls | Independent SQLite recomputation matches primary Decimal/Fraction results and row audits; all 60 synthetic grader controls hit expected verdicts. |
+| Lean 4 verdict model (`v4.35.0`) | `python3 scripts/check_formal.py` (CI on `main`) | **11 named theorems** + **4 negative controls** | Not re-run locally without `lake`; verified in GitHub Actions on `38d3d95` ([CI run #44452136053](https://github.com/2sao7sao/Lean-4-Agent-Eval/actions/runs/44452136053), 2026-11-19). |
 
 <a id="status-and-roadmap"></a>
-## 实现状态与路线
+## Status and roadmap
 
-| 阶段 | 状态 | 下一项验收证据 |
-|---|---|---|
-| M0 产品架构与合同骨架 | 已建立 | 持续保持引用、数值和判定模型检查有效。 |
-| M1 需求沟通到合同 | 销售到 PPT 的规则流程已实现 | 增加真实需求表达与用户审查样本；扩展解析覆盖，保持不确定口径不被猜测。 |
-| M2 自动构建评估集 | 销售模板的离线流程已实现 | 55 场景、独立参考复算、60 个评分器控制；生产保留集访问隔离仍待接入。 |
-| M3 真实业务闭环 | 待实现 | Agent、工具边界、实际 analysis.json / PPTX 和全页渲染证据。 |
-| M4 可信迭代 | 待实现 | 裁判校准、预算化实验、固定合同回归，禁止放宽标准换取高分。 |
+Current package version: `0.3.0` (first packaged draft release, covering M0–M2 offline).
 
-执行冻结还需检查器实现、校准与注册表、确认身份和运行适配器；不因 M1 会话完成而跳过。[详细路线](docs/roadmap.md)
+| Milestone / area | State | Next acceptance step |
+| --- | --- | --- |
+| **M0** — Product architecture, JSON Schemas & Lean verdict core | **Done** | Keep contract/receipt schemas, baseline fixture recomputation, and the 11-theorem Lean axiom audit green in CI. |
+| **M1** — Deterministic intake to evaluation contract | **Done** (sales-to-PPT rules) | Add real user phrasing calibration samples while keeping uncertain or unsupported terms in `needs_clarification`. |
+| **M2** — Offline dataset builder & dual-oracle verification | **Done** (`55` cases, `60` controls) | Enforce OS/container-level holdout isolation once an execution runner is attached. |
+| **M3** — Real files, PPTX rendering & runner traces | **Next** ([Issue #1](https://github.com/2sao7sao/Lean-4-Agent-Eval/issues/1)) | Connect a runner/tool boundary, capture verifiable traces, inspect real `analysis.json` and rendered `.pptx` slides, and run a real agent end to end. |
+| **M4** — Calibrated judges & budgeted regression loops | **Planned** | Calibrate rubric judges against human labels, track `pass@k` vs repeat consistency, and block metric gains achieved by relaxing contracts. |
+| **Docs & release packaging** | **Ready (`v0.3.0`)** | Enable GitHub Pages (`docs/` workflow) after merging to `main` and publish `v0.3.0`. |
 
-CI 每次 push / PR 都会跑两件事：全量 unittest 测试，以及 scripts/check_formal.py（用固定工具链重建判定模型、逐个审计定理的公理依赖、跑四个负向控制），后者产出的报告作为构建产物上传。它验证的是判定模型，不是 Agent 性能。
+See [docs/roadmap.md](docs/roadmap.md) for milestone completion gates.
 
-## 类 Lean 验证的边界
+<a id="boundaries"></a>
+## Boundaries (what this does not prove)
 
-精确标准、证据与独立检查共同构成验收依据。`formal/` 中有 11 个命名定理，覆盖必检判定聚合；不证明需求理解、Python、数据真实性、trace 完整性或 PPT 质量。
+- **Lean 4 scope:** The 11 theorems in [`formal/Lean4AgentEval/Verdict.lean`](formal/Lean4AgentEval/Verdict.lean) prove properties of mandatory verdict aggregation (`combine`, `aggregate`, `evaluateRequired`) only. They do **not** prove natural-language understanding, Python-to-Lean implementation equivalence, CSV/PPT parsing correctness, trace authenticity, or agent reliability.
+- **No real agent or PPTX execution yet:** All current M1/M2 runs report `agent_execution: NOT_PERFORMED`, `actual_ppt_validation: NOT_IMPLEMENTED`, and `full_contract_verdict: NOT_ASSESSED`. Presentation grader controls operate on synthetic extracted projection fields, not rendered `.pptx` files.
+- **Rule-based intake & integrity hashes:** `SalesSpecCompiler` covers the documented monthly sales-snapshot-to-PPT template without an LLM; out-of-template nuances must still be checked against the original request during review. `SHA-256` review and bundle digests catch accidental drift, not unauthenticated identity spoofing or coordinated tampering.
+- **Synthetic splits:** The `19 / 18 / 18` development/calibration/holdout partitions verify source-group isolation and byte deduplication on synthetic tables; they are not access-isolated production holdouts or statistical benchmarks over real user traffic.
 
-已安装 `lake` 并配置 [固定工具链](formal/lean-toolchain) 后：
+Full trust-boundary breakdown: [docs/verification-boundary.md](docs/verification-boundary.md).
 
-```bash
-python3 scripts/check_formal.py
-```
+<a id="documentation"></a>
+## Documentation
 
-脚本构建模型、审计公理依赖并运行四个负向控制。形式证明、确定性检查、经验评分和统计区间分别报告；详见 [验证范围与信任边界](docs/verification-boundary.md)。
+Detailed design and validation documents in `docs/` are written in Chinese; `README.md`, `docs/index.html`, `CHANGELOG.md`, `CONTRIBUTING.md`, and `docs/releases/v0.3.0.md` provide full English reference coverage.
 
-## 文档与代码
+| Document / directory | Purpose |
+| --- | --- |
+| [Static overview (`docs/index.html`)](docs/index.html) | Single-page English overview of the contract model, verification boundary, milestones, and CLI commands (GitHub Pages source). |
+| [Intake & contract API (`docs/intake.md`)](docs/intake.md) | Supported fields, session state machine, CLI subcommands, and Python API (`SalesSpecCompiler`). |
+| [Dataset & dual-oracle verification (`docs/evaluation-dataset.md`)](docs/evaluation-dataset.md) | Input rules, `55`-case strata, `agent/` vs `evaluator/` layout, Decimal vs SQLite recomputation, and `60` grader controls. |
+| [System architecture (`docs/architecture.md`)](docs/architecture.md) | Module ports (`ports.py`), object lifecycle, content hashing rules, and trace/end-to-end separation. |
+| [Contract semantics (`docs/evaluation-contract.md`)](docs/evaluation-contract.md) · [`schemas/`](schemas) | Contract fields, freeze conditions, check methods, and four-valued verdict aggregation (`PASS` / `FAIL` / `UNKNOWN` / `ERROR`). |
+| [Verification boundary (`docs/verification-boundary.md`)](docs/verification-boundary.md) | What Lean 4, M1 rules, and M2 dual oracles prove—and what remains outside proof scope. |
+| [M1 validation (`docs/m1-validation.md`)](docs/m1-validation.md) · [M2 validation (`docs/m2-validation.md`)](docs/m2-validation.md) | Dated (`2026-11-16`) local verification records, negative controls, and reproduction steps. |
+| [Sales-to-PPT example (`examples/sales-to-ppt/README.md`)](examples/sales-to-ppt/README.md) | 10-row synthetic CSV, hand-computed oracle values, draft rubric, and baseline case plan. |
+| [Release notes (`docs/releases/v0.3.0.md`)](docs/releases/v0.3.0.md) · [`CHANGELOG.md`](CHANGELOG.md) | `v0.3.0` scope, historical commit timeline, and prototype boundaries. |
+| [`src/lean4_agent_eval/`](src/lean4_agent_eval) · [`tests/`](tests) · [`formal/`](formal) | Python implementation, `70`-test `unittest` suite, and Lean 4 verdict model + axiom audit. |
 
-| 资源 | 用途 |
-|---|---|
-| [沟通与合同 API](docs/intake.md) | 支持口径、CLI、Python API、会话状态和错误处理。 |
-| [评估集与参考核验](docs/evaluation-dataset.md) | 场景覆盖、输入规则、生成与核验命令、参考答案和评分器边界。 |
-| [系统架构](docs/architecture.md) | 需求、场景、执行、证据、检查器与迭代边界。 |
-| [合同语义](docs/evaluation-contract.md) · [Schema](schemas/contract.schema.json) | 字段、来源、确认、四种判定与冻结条件。 |
-| [样例](examples/sales-to-ppt/README.md) | 沟通重放、数据口径、参考值和验收计划。 |
-| [M1 验收](docs/m1-validation.md) · [M2 验收](docs/m2-validation.md) | 检查结果、复现命令与尚未验证的范围。 |
-| [实现](src/lean4_agent_eval) · [测试](tests) · [Lean 核心](formal) | 当前可运行代码与性质检查。 |
+## Contributing, stack, and license
 
-项目只维护产品设计、实现与验收资产。真实沟通记录、数据、输出、凭据和本地检查回执应留在忽略提交的目录中。
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, required checks, and scoped M3 tasks ([Issue #1](https://github.com/2sao7sao/Lean-4-Agent-Eval/issues/1)). Follow [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): keep all committed fixtures synthetic and never commit credentials, customer files, or `.artifacts/` outputs.
 
-相关项目：[Agent Peak Bench](https://github.com/2sao7sao/agent-peak-bench) 提供评估运行与实验组织参考；[EvolveMemory](https://github.com/2sao7sao/EvolveMemory) 提供可审查运行时与项目文档组织参考。它们是独立项目，当前没有运行时集成。
+Sibling repositories in the **7SAO self-evolving agent stack** (independent prototypes today; shared trace and closed-loop integration planned in later stages):
+
+- **Layer 01 — [EvolveMemory](https://github.com/2sao7sao/EvolveMemory):** Governed long-term user memory with write policies, use gates, correction, and audit trails.
+- **Layer 02 — [EvolveKB](https://github.com/2sao7sao/EvolveKB):** Execution-first knowledge runtime turning documents into grounded claims, `SKILL.md` playbooks, and reviewed updates.
+- **Layer 03 — Lean-4-Agent-Eval (this repo):** Acceptance contracts, dual-oracle datasets, and Lean-checked verdict aggregation.
+
+Licensed under the [MIT License](LICENSE).

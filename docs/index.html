@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lean-4-Agent-Eval · Verification Layer of the 7SAO Agent Stack</title>
+    <meta
+      name="description"
+      content="Turn short task requests into reviewable evaluation contracts, independently recomputed evaluation datasets, and Lean-checked mandatory verdict aggregation."
+    />
+    <style>
+      :root {
+        --ink-0: #111722;
+        --ink-1: #161d2a;
+        --panel: #192232;
+        --panel-soft: rgba(25, 34, 50, 0.84);
+        --line: #2b3443;
+        --cream: #f7f5f0;
+        --body: #d0d7e4;
+        --muted: #8d99ae;
+        --scarf: #afd6c7;
+        --accent: #e8b78d;
+        --accent-soft: rgba(232, 183, 141, 0.14);
+        --memory: #f2a2c7;
+        --knowledge: #a3d5c6;
+        --vision: #b8b3f2;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--body);
+        background:
+          radial-gradient(circle at 82% 8%, rgba(232, 183, 141, 0.13) 0, transparent 32%),
+          radial-gradient(circle at 12% 18%, rgba(175, 214, 199, 0.08) 0, transparent 28%),
+          linear-gradient(160deg, var(--ink-0), var(--ink-1));
+        font: 16px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      code,
+      pre {
+        font-family: "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(17, 23, 34, 0.72);
+        border: 1px solid var(--line);
+        color: var(--cream);
+        font-size: 0.9em;
+      }
+
+      pre {
+        margin: 0;
+        padding: 16px 18px;
+        border-radius: 14px;
+        background: #0d121b;
+        border: 1px solid var(--line);
+        color: var(--cream);
+        overflow-x: auto;
+        font-size: 13.5px;
+        line-height: 1.55;
+      }
+
+      pre code {
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 28px 20px 76px;
+      }
+
+      .banner-wrap {
+        border-radius: 22px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+        background: var(--ink-0);
+      }
+
+      .banner-wrap img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .stack-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+        padding: 12px 18px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel-soft);
+        font-size: 14px;
+      }
+
+      .stack-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .pill-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+      }
+
+      nav.top-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      nav.top-nav a {
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(25, 34, 50, 0.65);
+        color: var(--cream);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      nav.top-nav a.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--ink-0);
+      }
+
+      nav.top-nav a:hover {
+        border-color: var(--accent);
+        text-decoration: none;
+      }
+
+      section {
+        margin-top: 38px;
+      }
+
+      .eyebrow {
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        color: var(--cream);
+        margin: 0 0 12px;
+        letter-spacing: -0.02em;
+      }
+
+      h2 {
+        font-size: 26px;
+      }
+
+      h3 {
+        font-size: 18px;
+      }
+
+      p {
+        margin: 0 0 14px;
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 20px;
+      }
+
+      .metric {
+        padding: 18px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--panel-soft);
+      }
+
+      .metric span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .metric strong {
+        display: block;
+        margin-top: 6px;
+        color: var(--cream);
+        font-size: 26px;
+      }
+
+      .metric small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .grid.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .card {
+        padding: 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: var(--panel-soft);
+      }
+
+      .callout {
+        padding: 16px 18px;
+        border-radius: 14px;
+        border: 1px solid rgba(232, 183, 141, 0.42);
+        background: var(--accent-soft);
+        color: var(--cream);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14.5px;
+      }
+
+      th,
+      td {
+        padding: 11px 10px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .tag {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px solid var(--line);
+      }
+
+      .tag.done {
+        color: var(--scarf);
+        border-color: rgba(175, 214, 199, 0.45);
+        background: rgba(175, 214, 199, 0.1);
+      }
+
+      .tag.next {
+        color: var(--accent);
+        border-color: rgba(232, 183, 141, 0.55);
+        background: rgba(232, 183, 141, 0.14);
+      }
+
+      .tag.planned {
+        color: var(--vision);
+        border-color: rgba(184, 179, 242, 0.45);
+        background: rgba(184, 179, 242, 0.1);
+      }
+
+      ul.clean {
+        margin: 0;
+        padding-left: 18px;
+      }
+
+      ul.clean li {
+        margin-bottom: 8px;
+      }
+
+      footer {
+        margin-top: 48px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13.5px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      @media (max-width: 860px) {
+        .metrics,
+        .grid.two {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="banner-wrap">
+        <img
+          src="./assets/banner-verdict.svg"
+          alt="Lean-4-Agent-Eval — Layer 03 Verification of the 7SAO self-evolving agent stack"
+        />
+      </div>
+
+      <div class="stack-bar">
+        <span><strong>7SAO Self-Evolving Agent Stack</strong> · Layer 03 / 03</span>
+        <div class="stack-links">
+          <a href="https://github.com/2sao7sao/EvolveMemory"><span class="pill-dot" style="background: var(--memory)"></span>01 EvolveMemory (person)</a>
+          <a href="https://github.com/2sao7sao/EvolveKB"><span class="pill-dot" style="background: var(--knowledge)"></span>02 EvolveKB (knowledge)</a>
+          <strong style="color: var(--cream)"><span class="pill-dot" style="background: var(--accent)"></span>03 Lean-4-Agent-Eval (verification)</strong>
+        </div>
+      </div>
+
+      <nav class="top-nav" aria-label="Page sections">
+        <a class="primary" href="https://github.com/2sao7sao/Lean-4-Agent-Eval">GitHub Repository</a>
+        <a href="#what-it-is">What it is</a>
+        <a href="#the-contract">The contract</a>
+        <a href="#verification-boundary">Verification boundary</a>
+        <a href="#milestones">Milestones</a>
+        <a href="#how-to-run">How to run</a>
+        <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/README.zh.md">简体中文 README</a>
+      </nav>
+
+      <!-- 1. WHAT IT IS -->
+      <section id="what-it-is">
+        <div class="eyebrow">01 · Overview</div>
+        <h2>What it is</h2>
+        <p>
+          <strong>Lean-4-Agent-Eval</strong> turns ambiguous task requests into reviewable evaluation
+          contracts, stratified offline datasets with dual-implementation reference recomputation, and a
+          Lean 4 model of mandatory verdict aggregation. Completing a tool call or writing a plausible
+          summary never counts as task completion unless required deliverables and process constraints pass
+          against independent evidence.
+        </p>
+
+        <div class="metrics">
+          <div class="metric">
+            <span>Python regression · 38d3d95</span>
+            <strong>70 / 70</strong>
+            <small>Unit tests passing on Python 3.11.7 (re-run 2026-12-05)</small>
+          </div>
+          <div class="metric">
+            <span>M2 offline scenarios</span>
+            <strong>55 cases</strong>
+            <small>12 normal · 13 boundary · 30 anomaly (19/18/18 splits)</small>
+          </div>
+          <div class="metric">
+            <span>Dual-oracle &amp; controls</span>
+            <strong>55 + 60</strong>
+            <small>55 SQLite recomputations · 60 synthetic grader controls</small>
+          </div>
+          <div class="metric">
+            <span>Lean 4 verdict model</span>
+            <strong>11 theorems</strong>
+            <small>+ 4 negative controls · verified in CI (#44452136053)</small>
+          </div>
+        </div>
+
+        <p style="margin-top: 14px; color: var(--muted); font-size: 14px;">
+          Current stage: <code>v0.3.0</code> local domain-rule prototype (M0–M2 offline, no LLM API key required).
+          Real agent execution, actual <code>.pptx</code> file parsing/rendering, and runtime trace capture are next in M3
+          (<a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/issues/1">Issue #1</a>).
+        </p>
+      </section>
+
+      <!-- 2. THE CONTRACT -->
+      <section id="the-contract">
+        <div class="eyebrow">02 · Acceptance Semantics</div>
+        <h2>The contract</h2>
+        <div class="grid two">
+          <div class="card">
+            <h3>M1: Ambiguity → Hash-bound draft contract</h3>
+            <p>
+              <code>SalesSpecCompiler</code> extracts explicit parameters for the monthly sales-snapshot-to-PPT
+              slice (metric, periods, currency/unit, refund attribution, dimensions, slide count, language,
+              audience, external-send policy) and tracks turn provenance (<code>T001</code>…).
+            </p>
+            <ul class="clean">
+              <li><code>needs_clarification</code>: missing or conflicting fields keep <code>contract: null</code>.</li>
+              <li><code>ready_for_review</code>: emits 6 requirements, 8 required checks, and a canonical <code>review_sha256</code>.</li>
+              <li><code>requirements_confirmed</code>: binds reviewer metadata to <code>review_sha256</code>; any later correction invalidates confirmation.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>Four-valued verdicts &amp; freeze gate</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Verdict</th>
+                  <th>Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>PASS</code></td>
+                  <td>Check satisfied within declared evidence and scope.</td>
+                </tr>
+                <tr>
+                  <td><code>FAIL</code></td>
+                  <td>Observed violation (wrong cent total, unauthorized external send); dominates all other verdicts.</td>
+                </tr>
+                <tr>
+                  <td><code>UNKNOWN</code></td>
+                  <td>Insufficient evidence or missing mandatory receipt; blocks contract <code>PASS</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>ERROR</code></td>
+                  <td>Evaluator or collector fault; kept separate from agent business failure.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top: 16px;">
+          <strong>Requirements confirmed ≠ execution ready.</strong> Generated M1 contracts stay
+          <code>status: "draft"</code> (<code>execution_ready: false</code>) because full runtime checkers are still
+          marked <code>planned</code>, and contract confirmation never authorizes outbound email or uploads.
+        </div>
+      </section>
+
+      <!-- 3. THE VERIFICATION BOUNDARY -->
+      <section id="verification-boundary">
+        <div class="eyebrow">03 · Honesty Discipline</div>
+        <h2>The verification boundary</h2>
+        <div class="grid two">
+          <div class="card">
+            <h3>What is verified today</h3>
+            <ul class="clean">
+              <li>
+                <strong>Lean 4 mandatory aggregation (<code>Verdict.lean</code>):</strong> 11 named theorems prove
+                that <code>aggregate</code> passes iff the required list is non-empty and every receipt is
+                <code>.pass</code>, known <code>.fail</code> dominates, <code>.unknown</code> / <code>.error</code>
+                block acceptance, and omitted required IDs map to <code>.unknown</code>. Audited via
+                <code>AxiomAudit.lean</code> + 4 negative controls in <code>scripts/check_formal.py</code>.
+              </li>
+              <li>
+                <strong>Dual-implementation numerical oracle (M2):</strong> Primary Python
+                <code>Decimal</code>/<code>Fraction</code> generator vs an independent positional CSV parser +
+                <code>SQLite</code> integer aggregator (<code>sales_reference_sql.py</code>) across all 55 scenarios
+                and row-level audit logs.
+              </li>
+              <li>
+                <strong>Adversarial grader controls:</strong> 60 synthetic candidates (<code>12 PASS</code>,
+                <code>39 FAIL</code>, <code>6 UNKNOWN</code>, <code>3 ERROR</code>) catch 1-cent drift, unit/currency
+                swaps, fabricated zero-baseline percentages, and always-pass graders.
+              </li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>What this does NOT prove</h3>
+            <ul class="clean">
+              <li>
+                <strong>No end-to-end runtime proof:</strong> Lean theorems do <em>not</em> cover natural-language
+                intent parsing, Python generator/grader equivalence, CSV/PPT parsers, or agent reliability.
+              </li>
+              <li>
+                <strong>No real agent or PPTX execution yet:</strong> M2 receipts explicitly keep
+                <code>agent_execution: NOT_PERFORMED</code>, <code>actual_ppt_validation: NOT_IMPLEMENTED</code>, and
+                <code>full_contract_verdict: NOT_ASSESSED</code>. Slide controls test synthetic projection fields only.
+              </li>
+              <li>
+                <strong>Integrity vs authentication:</strong> <code>SHA-256</code> digests detect accidental edits, not
+                reviewer identity spoofing or coordinated rewriting of code and hashes.
+              </li>
+              <li>
+                <strong>Synthetic holdout splits:</strong> <code>19 / 18 / 18</code> splits validate source-group
+                partitioning and byte deduplication, not OS-isolated production holdouts.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. MILESTONES -->
+      <section id="milestones">
+        <div class="eyebrow">04 · Roadmap</div>
+        <h2>Milestones</h2>
+        <div class="card">
+          <table>
+            <thead>
+              <tr>
+                <th>Milestone</th>
+                <th>Status</th>
+                <th>Delivered / next acceptance target</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>M0</strong> · Architecture, Schemas &amp; Lean Core</td>
+                <td><span class="tag done">Done</span></td>
+                <td><code>EvaluationContract</code> &amp; <code>CheckReceipt</code> JSON Schemas, 10-row baseline fixture, 11-theorem Lean 4 verdict model + CI axiom audit.</td>
+              </tr>
+              <tr>
+                <td><strong>M1</strong> · Intake to Evaluation Contract</td>
+                <td><span class="tag done">Done</span></td>
+                <td>Deterministic multi-turn clarification, provenance tracking, hash-bound confirmation, and invalidation on correction (<code>scripts/intake.py</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>M2</strong> · Offline Dataset &amp; Dual Oracles</td>
+                <td><span class="tag done">Done (v0.3.0)</span></td>
+                <td>55 stratified CSV scenarios, independent SQLite reference &amp; row-audit recomputation, 60 synthetic grader controls (<code>scripts/evalset.py</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>M3</strong> · Real Files &amp; Runner Traces</td>
+                <td><span class="tag next">Next</span></td>
+                <td>
+                  <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/issues/1">Issue #1</a>: connect runner/tool
+                  boundary trace capture, parse/render real <code>.pptx</code> deliverables and full
+                  <code>analysis.json</code> narratives, and evaluate a live agent slice.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>M4</strong> · Calibrated Judges &amp; Regression</td>
+                <td><span class="tag planned">Planned</span></td>
+                <td>Human-calibrated rubric judges, budgeted paired experiments, <code>pass@k</code> vs repeat consistency, and locked-contract regression gates.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. HOW TO RUN -->
+      <section id="how-to-run">
+        <div class="eyebrow">05 · Reproducible CLI</div>
+        <h2>How to run</h2>
+        <div class="grid two">
+          <div class="card">
+            <h3>M1 → M2 offline walkthrough</h3>
+            <pre><code>git clone https://github.com/2sao7sao/Lean-4-Agent-Eval.git
+cd Lean-4-Agent-Eval
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+
+# M1 synthetic intake replay
+.venv/bin/python scripts/intake.py demo
+
+# M2 dataset build &amp; independent SQLite verification
+.venv/bin/python scripts/evalset.py build \
+  --contract .artifacts/m1-demo/contract.json \
+  --input examples/sales-to-ppt/input/sales.csv \
+  --out .artifacts/m2-demo
+
+.venv/bin/python scripts/evalset.py verify \
+  --bundle .artifacts/m2-demo \
+  --contract .artifacts/m1-demo/contract.json</code></pre>
+          </div>
+
+          <div class="card">
+            <h3>Regression &amp; formal checks</h3>
+            <pre><code># 70-test Python unittest suite
+.venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+
+# Static schemas, baseline oracle &amp; Markdown link check
+.venv/bin/python scripts/check_project.py
+
+# Lean 4 verdict model + axiom audit + 4 negative controls
+# (requires elan/lake pinned to formal/lean-toolchain v4.35.0)
+python3 scripts/check_formal.py</code></pre>
+            <p style="margin-top: 12px; color: var(--muted); font-size: 13.5px;">
+              Detailed design docs:
+              <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/docs/intake.md">intake.md</a> ·
+              <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/docs/evaluation-dataset.md">evaluation-dataset.md</a> ·
+              <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/docs/architecture.md">architecture.md</a> ·
+              <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/docs/verification-boundary.md">verification-boundary.md</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>Lean-4-Agent-Eval · v0.3.0 (M0–M2 offline prototype) · MIT License</span>
+        <span>
+          <a href="https://github.com/2sao7sao">7SAO</a> ·
+          <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/CHANGELOG.md">Changelog</a> ·
+          <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/CONTRIBUTING.md">Contributing</a> ·
+          <a href="https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/SECURITY.md">Security</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>
