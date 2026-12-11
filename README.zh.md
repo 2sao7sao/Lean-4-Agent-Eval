@@ -10,12 +10,13 @@
 
 # Lean-4-Agent-Eval
 
-**把 Agent 需求变成可审查的验收合同、可执行的检查和可复核的证据。**
+**从业务需求与真实数据出发，构建 Agent 的验收合同、评估集和可复核证据。**
 
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="#quick-start">快速开始</a> ·
   <a href="#how-it-works">工作流程</a> ·
+  <a href="#business-coverage">业务与基准</a> ·
   <a href="#sales-to-ppt">销售分析到 PPT</a> ·
   <a href="#current-evidence">验证记录</a> ·
   <a href="#next-steps">下一步</a> ·
@@ -31,12 +32,15 @@
 
 ## 为什么做这个项目
 
-Agent 写出了看似合理的答案，也可能没有完成任务。可靠的评估需要先约定“什么才算做好”，再检查实际交付物和背后的证据。
+Agent 写出了看似合理的答案，也可能用错数据、重复统计，或没有完成任务。可靠评估先弄清数据含义和现有业务规则，再约定“什么才算做好”。
 
-项目目标是通过简单沟通构建任务专属的评估流程：**需求拆解 → 验收合同 → 评估集 → 执行取证 → 判定 → 回归迭代**。当前用结构化需求、有限的销售规格模板和本地运行验证这条路径。
+项目目标是通过简单沟通构建：**需求拆解 → 数据读取与取样 → 多表统一与验证 → FDE 业务本体 → 验收合同与评估集 → 执行取证 → 判定与迭代**。本体就是业务对象、关系和规则的机器可读描述；Lean 检查其中能够精确定义的形式性质。
+
+多表分析是第一条验证路径。采购库存、SaaS 经营、客服运营，以及编程和文案任务都属于目标范围；销售 PPT 与漫剧均为具体样例。完整方案见[数据先行架构](docs/13-data-grounded-evaluation.md)。
 
 | 能力 | 当前实现 |
 | --- | --- |
+| 读取、统一、验证多表 | 新增离线三表实验：显式字段/单位映射、键与关联校验、原 SQL 对账、双路径复算和 12 个实验控制；映射与规则由人工预设。 |
 | 描述评估目标 | 结构化需求与 Ontology IR，即机器可读的任务、数据、动作和权限描述；通用对话入口仍待建设。 |
 | 检查规格 | 静态检查、正反例、变异、澄清记录和审查确认；销售编译器按领域模板生成 Lean/Python/SQL 模型。 |
 | 执行并检查交付 | 本地命令适配器生成分析 JSON、实际 PPTX 和 trace；评估器复算数值并提取页面文本。 |
@@ -48,7 +52,7 @@ Agent 写出了看似合理的答案，也可能没有完成任务。可靠的�
 <a id="quick-start"></a>
 ## 快速开始
 
-需要 Python 3.10+。下面先用合成的结构化需求跑通离线检查，只依赖标准库，无需模型密钥或 Lean 环境。
+需要 Python 3.10+。先用订单、明细、退款三张合成表，检查字段不统一和关联重复计算。只依赖标准库，无需模型密钥或 Lean 环境。
 
 ```bash
 git clone https://github.com/2sao7sao/Lean-4-Agent-Eval.git
@@ -56,15 +60,26 @@ cd Lean-4-Agent-Eval
 python3 -m venv .venv
 source .venv/bin/activate
 
-python -m lean_eval doctor
+# 输出目录须不存在，以保留每次运行证据。
+python examples/data_grounding/retail/demo.py --out reports/data-grounding
+python -m unittest tests.test_data_grounding_demo -v
+```
 
-# 编译验收条款，并用正确/错误样本检查评分规则。
+查看 `reports/data-grounding/report.md`、`comparison.json` 和 `ontology.proposed.json`。正确净额为 **160 元**；直接关联明细与退款的故障 SQL 得到 **230 元**。Python 从原始 CSV、SQLite 从统一后的表分别复算，均匹配独立手写参考。
+
+**12 个实验控制通过**：正常、边界、异常、变形测试和评分器反例。该实验只覆盖固定三表规则，尚未接入通用对话、公共 benchmark、真实 Agent 或 Lean 多表证明，也未修复旧 FDE 验收器。见[完整口径与产物说明](docs/13-data-grounded-evaluation.md#4-可运行的三表试点)。
+
+<details>
+<summary><strong>已有组件：结构化需求与 trace 离线检查</strong></summary>
+
+下面保留旧分镜夹具，用于检查通用规则机制；它不代表项目的业务范围。
+
+```bash
+python -m lean_eval doctor
 python -m lean_eval formalize \
   --requirements examples/requirements/storyboard/requirement.json \
   --config examples/configs/business.json \
   --mode static --out reports/quickstart-spec
-
-# 评估随附 trace，生成报告。
 python -m lean_eval run \
   --tasks reports/quickstart-spec/task.jsonl \
   --traces reports/quickstart-spec/traces \
@@ -72,26 +87,43 @@ python -m lean_eval run \
   --mode static --out reports/quickstart-run
 ```
 
-查看 `reports/quickstart-spec/spec_report.md` 和 `reports/quickstart-run/dashboard.html`。规格样例返回 `VALID`，包含 9 条条款、1 个正确 trace 和 1 个错误 trace。这是对评估机制的合成检查，不是 Agent 性能分数；`static` 表示未经过 Lean 内核证明检查。
+查看 `spec_report.md` 与 `dashboard.html`。规格夹具有 9 条条款、1 个正确 trace 和 1 个错误 trace；`static` 未经过 Lean 内核检查。
+
+</details>
 
 <a id="how-it-works"></a>
 ## 工作流程
 
 ```mermaid
 flowchart TD
-  A["结构化需求 + 数据画像"] --> B["可审查的任务模型与规格"]
-  B --> C["正反例 + 参考计算 + 规格检查"]
-  C --> D["审查确认 + 冻结合同"]
-  D --> E["本地适配器执行"]
-  E --> F["分析 JSON + PPTX + trace"]
-  F --> G["运行检查与模型证明分别记录"]
-  G --> H["逐项回执 + 判定 + 失败诊断"]
-  H -. "提出修正；真实修改与重评闭环待接通" .-> B
+  A["业务需求 + 数据源 + 原取数逻辑"] --> B["取样 / 快照 + 多表画像"]
+  B --> C["澄清字段含义、单位、粒度与关联"]
+  C --> D["统一视图 + 数据校验 + 原 SQL 对账"]
+  D --> E["有数据依据的 FDE 本体"]
+  E --> F["验收合同 + 评估集 + 独立参考"]
+  F --> G["Agent 执行 + trace + 最终交付"]
+  G --> H["过程 / 结果检查 + 单独记录的形式证明"]
+  H --> I["逐项判定 + 固定标准下迭代"]
 ```
 
-当前有两个入口：`python -m lean_eval` 负责通用 task/trace 评估和结构化需求编译；`python scripts/leval.py` 负责销售规格、保真度门禁、合同审查、本地运行和证明挂载。销售 demo 从一份已经标记确认的请求文件开始，尚未通过开放式沟通获得这份确认。
+**图示为目标架构，尚未整体接通。** 多表实验独立运行；当前生产代码中的数据画像仍主要读取单张 CSV，销售 IR 使用固定 `SalesRow` 模板。多表本体草稿还不是现有 FDE 编译器的兼容输入。
+
+现有两个入口：`python -m lean_eval` 负责通用 task/trace 评估和结构化需求编译；`python scripts/leval.py` 负责销售规格、保真度门禁、合同审查、本地运行和证明挂载。销售 demo 从已确认请求夹具开始，尚未通过开放式沟通获得确认。
 
 销售编译器使用领域模板，尚不能理解并执行任意规格表达式。模型给出的修改是候选方案，需要实际应用后重新编译、执行检查，才能证明改进有效。
+
+<a id="business-coverage"></a>
+## 多业务与公开测试集
+
+| 验证方向 | 场景或候选测试集 | 当前状态 |
+| --- | --- | --- |
+| 多表统一与取数 | 零售三表；后续扩展库存、订阅和工单数据 | 零售合成实验可运行；其他场景待实现。 |
+| 发现可关联的表 | [LakeBench](https://github.com/BIT-DataLab/LakeBench) | 已调研；待选择有标注的小子集。 |
+| 数据库取数与业务上下文 | [BIRD](https://bird-bench.github.io/) / [LiveSQLBench](https://livesqlbench.ai/) | 已调研；优先考虑本地 SQLite 子集。 |
+| 复杂 SQL 工作流 | [Spider 2.0](https://spider2-sql.github.io/) | 已调研；待固定任务版本与环境。 |
+| 多步业务分析 | [DABstep](https://huggingface.co/datasets/adyen/DABstep) | 已调研；待选择能独立核验的任务。 |
+
+尚未运行上述公开 benchmark。发现可关联表、SQL 结果正确、业务指标合理、交付有用是不同层次；需要分别评估。合成反例、公开任务和真实业务样本的成绩也应分别报告。见[实验矩阵与接入规则](docs/13-data-grounded-evaluation.md#7-多业务验证与公开-benchmark)。
 
 <a id="sales-to-ppt"></a>
 ## 销售数据分析到 PPT
@@ -140,12 +172,13 @@ python scripts/leval.py llm-propose \
 <a id="current-evidence"></a>
 ## 当前验证记录
 
-本地复核日期：**2026-12-11**；源码：**[`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)**；Python 3.12.6、Lean 4.35.0。本次没有调用模型 API。
+本地复核日期：**2026-12-11**；Python 3.12.6、Lean 4.35.0。本次加入三表实验后重跑全部测试；其余 FDE 深度审查基于源码 **[`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)**，对应实现未改动。没有调用模型 API。
 
 | 检查 | 实际结果 | 能说明什么 |
 | --- | --- | --- |
-| `python -m unittest discover -s tests -t . -v` | **125 项通过，无跳过** | 当前回归测试通过，包含确定性适配器与 Lean 测试。 |
-| 结构化需求快速开始 | `VALID`；正确样本通过，错误样本被拒；变异检出率 `1.0` | 随附规格夹具上的评估行为符合预期。 |
+| `python -m unittest discover -s tests -t . -v` | **132 项通过，无跳过** | 包含新增 7 项三表回归测试，以及现有确定性适配器与 Lean 测试。 |
+| 新三表实验 | **12 个控制通过**；正确 160 元，故障 SQL 230 元 | 手工参考、原 CSV Python 路径、统一表 SQL 路径在该合成口径下一致。 |
+| 旧结构化需求夹具 | `VALID`；正确样本通过，错误样本被拒；变异检出率 `1.0` | 随附规格夹具上的评估行为符合预期。 |
 | 销售适配器与运行验收 | 进程退出 `0`；收集到实际分析/PPTX；基准判定 `pass` | 正常的本地文件交付路径可运行。 |
 | 独立 Python↔SQL 差分检查 | **100,000 组**，零分歧 | 限定随机生成范围内的实现一致性；与 Fidelity G8 内部的随机输入接线问题分开记录。 |
 | 销售领域 `leval proof check` | 编译成功，报告 **10 个命名定理** | 该领域源码在此工具链下能编译；升级门禁仍缺依赖公理审计。 |
@@ -168,15 +201,18 @@ python scripts/leval.py llm-propose \
 | 优先级 | 下一项验收目标 |
 | --- | --- |
 | **1 · 先让裁判可靠** | 拒绝漏分组、过期证据、未知检查项和合同不匹配；审计定理依赖；拒绝不支持的规格修改。每个已发现误接受都成为回归反例。 |
-| **2 · 接通真实修正闭环** | 把候选修改应用到有版本的实际文件，重新编译、执行检查；验收标准保持不变，用真实结果判断改进。 |
-| **3 · 补回简单沟通入口** | 把用户回答变成可审查请求，显式记录不确定口径，再为销售任务生成场景和标准。 |
-| **4 · 验证实际 Agent 行为** | 接入独立工具边界采集、真实 PPT 渲染与人工标注的错误产物；用保留任务评估多个 Agent，再讨论泛化能力。 |
+| **2 · 建立数据合同** | 把三表实验推进为 CSV/SQLite 数据接入模块：取样、字段映射、关联合同、原 SQL 对账和有来源的本体。 |
+| **3 · 沟通生成标准** | 根据需求、数据字典和已有 SQL 提出澄清问题；确认关键口径后生成验收条款、检查器、独立参考与反例。 |
+| **4 · 接入多业务与真实 Agent** | 固定公开 benchmark 子集，扩展库存/订阅/客服场景，独立采集工具 trace，检查真实交付与 PPT 渲染。 |
+| **5 · 固定标准迭代** | 应用真实修改并重新执行，区分数据错误、语义错误、Agent 错误和评估器错误；在保留集上衡量改进。 |
 
 <a id="documentation"></a>
 ## 文档与实现
 
 | 资源 | 用途 |
 | --- | --- |
+| [数据先行架构](docs/13-data-grounded-evaluation.md) | 多表读取、统一与验证、FDE 本体、Lean 边界和多业务实验计划。 |
+| [三表可运行实验](examples/data_grounding/retail) | 合成 CSV、显式数据合同、故障/参考 SQL、独立答案与运行脚本。 |
 | [需求形式化流程](docs/08-formalization-pipeline.md) | 结构化需求、执行检查、反例与证书。 |
 | [FDE 方案](docs/11-ai-fde-lean-agent.md) | 任务建模、形式化和迭代设计；阅读时区分计划与实现。 |
 | [实现说明](docs/12-fde-spec-implementation.html) | 生成的 HTML 说明，证据对应生成它的那次运行。 |

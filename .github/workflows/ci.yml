@@ -43,7 +43,7 @@ jobs:
           python --version
           lean --version
 
-      - name: Python tests (125)
+      - name: Python regression tests
         env:
           LEAN_PATH: ${{ github.workspace }}/formal
         run: python -m unittest discover -s tests -t . -v

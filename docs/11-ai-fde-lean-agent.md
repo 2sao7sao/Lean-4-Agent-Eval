@@ -1,5 +1,7 @@
 # AI FDE × Lean：从业务需求到可自迭代验证闭环
 
+> 2026-12-11 方向补充：涉及业务数据的任务，先完成取样、多表字段统一、关联验证和原 SQL 对账，再构造本体。最新前置架构与可运行实验见[数据先行的 Agent 自动化评估](13-data-grounded-evaluation.md)。本文中的具体业务夹具不限定项目适用范围。
+
 > Spec v0.1 的工程实现与 HTML 说明见 [docs/12-fde-spec-implementation.html](12-fde-spec-implementation.html)（IR / DSL / G1–G9 / 合同冻结 / ProposalGate / Verdict v2）。
 >
 > 本文是 lean4agent 的产品/技术方案 v2：把 **AI FDE（Forward Deployed Engineer）** 与 **Lean 形式化验证** 结合，形成

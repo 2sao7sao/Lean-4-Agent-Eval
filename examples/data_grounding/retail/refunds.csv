@@ -1,0 +1,4 @@
+refund_id,order_no,refund_fen,refund_state
+R1,0001,1000,succeeded
+R2,0001,2000,succeeded
+R3,0004,500,pending

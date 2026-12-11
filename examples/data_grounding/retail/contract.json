@@ -1,0 +1,53 @@
+{
+  "id": "retail_snapshot_v1",
+  "status": "synthetic_fixture_assumptions",
+  "goal": "Calculate paid-order net amounts in this complete synthetic snapshot.",
+  "sampling": {"method": "full_fixture", "population": "the three committed CSV files only", "production_coverage": "unknown"},
+  "semantics": {
+    "currency": "CNY",
+    "unit": "fen",
+    "order_filter": "paid",
+    "refund_filter": "succeeded",
+    "refund_attribution": "order_cohort_snapshot",
+    "time_scope": "entire_fixture_snapshot_no_calendar_period",
+    "missing_refund": "zero",
+    "missing_line": "reject",
+    "discount_tax_shipping": "none_in_fixture",
+    "rounding": "reject_sub_fen",
+    "negative_amounts": "reject"
+  },
+  "sources": {
+    "orders": {
+      "file": "orders.csv", "grain": "one row per order", "key": "order_id",
+      "fields": {
+        "order_code": {"to": "order_id", "type": "id"},
+        "paid_fen": {"to": "paid_minor", "type": "money", "unit": "fen"},
+        "pay_state": {"to": "status", "type": "enum", "values": ["paid", "cancelled"]},
+        "currency": {"to": "currency", "type": "enum", "values": ["CNY"]}
+      }
+    },
+    "lines": {
+      "file": "lines.csv", "grain": "one row per order line", "key": "line_id",
+      "fields": {
+        "line_id": {"to": "line_id", "type": "id"},
+        "order_ref": {"to": "order_id", "type": "id"},
+        "line_total_yuan": {"to": "amount_minor", "type": "money", "unit": "yuan"}
+      }
+    },
+    "refunds": {
+      "file": "refunds.csv", "grain": "one row per refund event", "key": "refund_id",
+      "fields": {
+        "refund_id": {"to": "refund_id", "type": "id"},
+        "order_no": {"to": "order_id", "type": "id"},
+        "refund_fen": {"to": "amount_minor", "type": "money", "unit": "fen"},
+        "refund_state": {"to": "status", "type": "enum", "values": ["succeeded", "pending"]}
+      }
+    }
+  },
+  "joins": [
+    {"child": "lines.order_id", "parent": "orders.order_id", "cardinality": "many_to_one", "orphan_policy": "reject"},
+    {"child": "refunds.order_id", "parent": "orders.order_id", "cardinality": "many_to_one", "orphan_policy": "reject"}
+  ],
+  "join_plan": "Aggregate each child to one row per order before LEFT JOIN; retain paid orders without refunds.",
+  "provenance": "Manually authored simulation rules and mappings, not AI discovery or real business sign-off."
+}

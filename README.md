@@ -10,12 +10,13 @@
 
 # Lean-4-Agent-Eval
 
-**Turn agent requirements into reviewable acceptance contracts, executable checks, and evidence you can inspect.**
+**Ground agent evaluation in business requirements and real data: acceptance contracts, test cases, and inspectable evidence.**
 
 <p align="center">
   <a href="README.zh.md">简体中文</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">Pipeline</a> ·
+  <a href="#business-coverage">Domains & benchmarks</a> ·
   <a href="#sales-to-ppt">Sales → PPT</a> ·
   <a href="#current-evidence">Evidence</a> ·
   <a href="#next-steps">Next steps</a> ·
@@ -31,12 +32,15 @@
 
 ## Why Lean-4-Agent-Eval
 
-An agent can produce a convincing answer and still miss the task. Evaluation starts by agreeing on what counts as success, then checking the actual output and the evidence behind it.
+An agent can produce a convincing answer while using the wrong data, counting records twice, or missing the task. Reliable evaluation starts with data meaning and existing business rules, then defines what counts as success.
 
-The goal is a short conversation that produces a task-specific evaluation plan: **requirements → acceptance criteria → evaluation cases → execution evidence → verdict → regression**. Today's implementation explores that goal through structured requirements, a bounded sales specification, and inspectable local runs.
+The goal is a short conversation that produces **requirements → data access and sampling → multi-table alignment and validation → grounded business ontology → acceptance contracts and cases → execution evidence → verdict and iteration**. An ontology describes business objects, relationships, and rules. Lean checks the formal properties that can be precisely modeled.
+
+Multi-table analysis is the first validation path. Procurement, SaaS operations, customer support, coding, and writing are also in scope; sales slides and storyboards are individual examples. See the [data-grounded architecture proposal (Chinese)](docs/13-data-grounded-evaluation.md).
 
 | Capability | Current implementation |
 | --- | --- |
+| Read, align, and validate tables | New offline three-table experiment: explicit field/unit mappings, key and relationship checks, existing-SQL reconciliation, two reference paths, and 12 fixture controls. Rules and mappings are manually authored. |
 | Define what to evaluate | Structured requirements and an ontology IR: a machine-readable description of the task, data, actions, and policies. General conversational intake is still a target. |
 | Check the specification | Lint, positive/negative examples, mutations, clarification records, and review confirmation. The sales compiler emits fixed-domain Lean/Python/SQL models. |
 | Run and inspect a delivery | A local command adapter writes `analysis.json`, an actual `report.pptx`, and a trace; the verifier recomputes numbers and extracts slide text. |
@@ -48,7 +52,7 @@ The goal is a short conversation that produces a task-specific evaluation plan: 
 <a id="quick-start"></a>
 ## Quick start
 
-Python 3.10+ is required. This first walkthrough uses the standard library, structured synthetic requirements, and offline checks; no model key or Lean installation is needed.
+Python 3.10+ is required. Start with synthetic orders, line items, and refunds to expose inconsistent fields and duplicated amounts after joins. Standard library only; no model key or Lean installation is needed.
 
 ```bash
 git clone https://github.com/2sao7sao/Lean-4-Agent-Eval.git
@@ -56,15 +60,26 @@ cd Lean-4-Agent-Eval
 python3 -m venv .venv
 source .venv/bin/activate
 
-python -m lean_eval doctor
+# Use a new output directory to preserve each run's evidence.
+python examples/data_grounding/retail/demo.py --out reports/data-grounding
+python -m unittest tests.test_data_grounding_demo -v
+```
 
-# Compile requirements and challenge the checks with good/bad examples.
+Inspect `reports/data-grounding/report.md`, `comparison.json`, and `ontology.proposed.json`. Correct net amount: **CNY 160**. The faulty query joins two child relations directly and returns **CNY 230**. Python reads the raw CSV files and SQLite reads normalized tables; both match the separately authored reference.
+
+**12 fixture controls pass**, covering normal, boundary, invalid-input, metamorphic, and grader-counterexample cases. This is a fixed three-table experiment. General conversation, public benchmarks, real agents, and Lean multi-table proofs are not integrated; the existing FDE verifier is unchanged. See [assumptions and outputs](docs/13-data-grounded-evaluation.md#4-可运行的三表试点).
+
+<details>
+<summary><strong>Existing component: structured requirements and offline trace checks</strong></summary>
+
+The older storyboard fixture remains a check of the generic rule machinery; it does not define the project's business scope.
+
+```bash
+python -m lean_eval doctor
 python -m lean_eval formalize \
   --requirements examples/requirements/storyboard/requirement.json \
   --config examples/configs/business.json \
   --mode static --out reports/quickstart-spec
-
-# Evaluate the packaged example traces and write a report.
 python -m lean_eval run \
   --tasks reports/quickstart-spec/task.jsonl \
   --traces reports/quickstart-spec/traces \
@@ -72,26 +87,43 @@ python -m lean_eval run \
   --mode static --out reports/quickstart-run
 ```
 
-Inspect `reports/quickstart-spec/spec_report.md` and `reports/quickstart-run/dashboard.html`. The specification example returns `VALID`, with 9 clauses, one good trace and one bad trace. These are synthetic checks of the evaluation machinery, not an agent benchmark. `static` means no Lean kernel proof was checked.
+Inspect `spec_report.md` and `dashboard.html`. This fixture has 9 clauses, one good trace, and one bad trace. `static` does not check a Lean kernel proof.
+
+</details>
 
 <a id="how-it-works"></a>
 ## How it works
 
 ```mermaid
 flowchart TD
-  A["Structured request + data profile"] --> B["Reviewable task model + specification"]
-  B --> C["Examples, counterexamples and reference checks"]
-  C --> D["Review confirmation + frozen contract"]
-  D --> E["Local adapter execution"]
-  E --> F["Analysis + PPTX + trace"]
-  F --> G["Runtime checks + separate model-proof evidence"]
-  G --> H["Receipts + verdict + diagnostics"]
-  H -. "Correction proposal; re-evaluation integration pending" .-> B
+  A["Business goal + sources + existing extraction logic"] --> B["Sampling / snapshot + table profiles"]
+  B --> C["Clarify meaning, units, grain, and relationships"]
+  C --> D["Canonical views + data checks + existing-SQL reconciliation"]
+  D --> E["Grounded business ontology"]
+  E --> F["Acceptance contract + cases + independent references"]
+  F --> G["Agent execution + trace + deliverables"]
+  G --> H["Process / outcome checks + separate formal evidence"]
+  H --> I["Per-criterion verdicts + fixed-standard iteration"]
 ```
 
-There are two entry points. `python -m lean_eval` handles generic task/trace evaluation and structured-requirement formalization. `python scripts/leval.py` handles the sales specification, fidelity gates, contract review, local runner, and proof attachment. The sales demo starts from an already-confirmed request fixture; it does not yet obtain that confirmation through an open-ended conversation.
+**This is the target architecture, not an integrated implementation.** The new multi-table experiment runs separately. The existing FDE profiler reads a single CSV and its ontology uses a fixed `SalesRow` template. The new ontology proposal is not yet compatible with that compiler.
+
+There are two existing entry points. `python -m lean_eval` handles generic task/trace evaluation and structured-requirement formalization. `python scripts/leval.py` handles the sales specification, fidelity gates, contract review, local runner, and proof attachment. The sales demo starts from an already-confirmed request fixture; it does not obtain that confirmation through an open-ended conversation.
 
 The sales compiler is a domain template, not a general compiler for arbitrary specification expressions. Model output is a proposal, and a correction must be applied and checked again before it can establish an improvement.
+
+<a id="business-coverage"></a>
+## Business coverage and public benchmarks
+
+| Evaluation layer | Scenario or candidate benchmark | Status |
+| --- | --- | --- |
+| Multi-table alignment and extraction | Retail; planned inventory, subscription, and ticket scenarios | Retail synthetic experiment runs; other domains are planned. |
+| Discovering related tables | [LakeBench](https://github.com/BIT-DataLab/LakeBench) | Researched; a labelled subset remains to be selected. |
+| Database queries and business context | [BIRD](https://bird-bench.github.io/) / [LiveSQLBench](https://livesqlbench.ai/) | Researched; local SQLite subsets are initial candidates. |
+| Complex SQL workflows | [Spider 2.0](https://spider2-sql.github.io/) | Researched; task versions and environments remain to be pinned. |
+| Multi-step business analysis | [DABstep](https://huggingface.co/datasets/adyen/DABstep) | Researched; independently verifiable tasks remain to be selected. |
+
+These public benchmarks have **not been run** in this project. Table discovery, query correctness, business semantics, and useful delivery require separate evidence. Report synthetic controls, public tasks, and real business samples separately. See the [experiment matrix and integration rules](docs/13-data-grounded-evaluation.md#7-多业务验证与公开-benchmark).
 
 <a id="sales-to-ppt"></a>
 ## Sales analysis → PPT delivery
@@ -140,12 +172,13 @@ This is an optional network call. The 2026-12-11 review did not call a provider 
 <a id="current-evidence"></a>
 ## Current evidence
 
-Locally rechecked on **2026-12-11**, source commit **[`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)**, Python 3.12.6 and Lean 4.35.0. No provider calls were made.
+Locally rechecked on **2026-12-11**, Python 3.12.6 and Lean 4.35.0. The full test suite was rerun after adding the three-table experiment. Other FDE audit results refer to **[`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)**; that implementation is unchanged. No provider calls were made.
 
 | Check | Observed result | What it establishes |
 | --- | --- | --- |
-| `python -m unittest discover -s tests -t . -v` | **125 tests passed**, no skips | Existing local regression suite, including the deterministic adapter and Lean tests. |
-| Structured-requirement quick start | `VALID`; good accepted, bad rejected; mutation kill rate `1.0` | Behavior on the supplied specification fixtures. |
+| `python -m unittest discover -s tests -t . -v` | **132 tests passed**, no skips | Seven new multi-table regression tests plus the existing deterministic adapter and Lean tests. |
+| New three-table experiment | **12 controls passed**; correct CNY 160 vs. faulty SQL CNY 230 | Manual reference, raw-CSV Python calculation, and normalized-table SQL agree under the fixture's assumptions. |
+| Legacy structured-requirement fixture | `VALID`; good accepted, bad rejected; mutation kill rate `1.0` | Behavior on the supplied specification fixtures. |
 | Sales adapter and runtime verifier | Process exit `0`; actual analysis/PPTX collected; baseline verdict `pass` | The normal local file-delivery path runs. |
 | Standalone Python↔SQL differential check | **100,000 cases**, zero mismatches | Agreement within the deterministic random generator; separate from Fidelity G8's random-test wiring issue. |
 | `leval proof check` on the sales domain | Compile succeeds; **10 named theorems** reported | Domain source compiles under this toolchain; the current promotion gate still lacks dependency axiom auditing. |
@@ -168,15 +201,18 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 | Priority | Next acceptance target |
 | --- | --- |
 | **1 · Make the checker trustworthy** | Reject missing groups, stale evidence, unknown checks and mismatched contracts; audit theorem dependencies; reject unsupported specification changes. Keep each discovered false accept as a regression. |
-| **2 · Close the correction loop** | Apply a candidate change to a versioned artifact, recompile/re-run the real checks, and accept improvement only against the unchanged acceptance contract. |
-| **3 · Restore the short-conversation entry** | Turn user answers into a reviewable request with explicit uncertainties, then generate cases and acceptance criteria for the sales workflow. |
-| **4 · Validate actual agent behavior** | Add an independently observed tool boundary, real PPT rendering and labelled wrong outputs; evaluate multiple agents on held-out tasks before broader claims. |
+| **2 · Establish the data contract** | Turn the three-table experiment into a CSV/SQLite module: sampling, field mappings, join contracts, existing-SQL reconciliation, and sourced ontology elements. |
+| **3 · Generate criteria through conversation** | Use requirements, data dictionaries, and existing SQL to ask material clarification questions; generate checks, independent references, and counterexamples once semantics are confirmed. |
+| **4 · Validate across domains and actual agents** | Pin public benchmark subsets, add inventory/subscription/support scenarios, independently collect tool traces, and check real deliverables and PPT rendering. |
+| **5 · Iterate against fixed standards** | Apply real changes and rerun; separate data, semantic, agent, and evaluator failures, and measure improvement on held-out tasks. |
 
 <a id="documentation"></a>
 ## Documentation
 
 | Resource | Purpose |
 | --- | --- |
+| [Data-grounded architecture (Chinese)](docs/13-data-grounded-evaluation.md) | Multi-table access, alignment and validation, business ontology, formal boundaries, and cross-domain experiments. |
+| [Runnable three-table experiment](examples/data_grounding/retail) | Synthetic CSV files, explicit data contract, faulty/reference SQL, independent answers, and runner. |
 | [Formalization pipeline](docs/08-formalization-pipeline.md) | Structured requirements, executable checks, counterexamples and certificates. |
 | [FDE design](docs/11-ai-fde-lean-agent.md) | Task modeling, formalization and iteration design; distinguish plans from implemented paths. |
 | [Implementation walkthrough](docs/12-fde-spec-implementation.html) | Generated HTML explanation; evidence reflects the run that generated it. |
