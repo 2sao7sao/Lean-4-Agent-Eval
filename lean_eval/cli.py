@@ -70,6 +70,7 @@ def build_parser() -> Any:
     run.add_argument("--json", action="store_true", help="以 JSON 打印 summary")
     run.add_argument("--allow-unvalidated-spec", action="store_true",
                      help="允许执行 spec 结论为 invalid/unvalidated 的 task（默认拒绝）")
+    run.add_argument("--fde-metrics", help="FDE 指标 JSON 路径（TaskLib Reuse Ratio / Correction Rounds）")
     _add_config_args(run)
 
     doctor = sub.add_parser("doctor", help="检查 Lean/Python 环境")
@@ -253,6 +254,8 @@ def cmd_run(args: Any) -> int:
         "tasks_path": [str(p) for p in args.tasks],
         "traces_path": [str(p) for p in args.traces],
     }
+    if getattr(args, "fde_metrics", None):
+        run_meta["fde_metrics"] = json.loads(Path(args.fde_metrics).read_text(encoding="utf-8"))
     report = build_report(run_meta, tasks, evals, summary, cfg, mode)
     paths: dict[str, str] = {}
     if not args.no_report:

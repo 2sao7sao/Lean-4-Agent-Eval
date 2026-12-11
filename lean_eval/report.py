@@ -51,6 +51,8 @@ def build_report(run_meta: dict[str, Any], tasks: list[dict[str, Any]],
         "summary": summary,
         "tasks": task_rows,
     }
+    if run_meta.get("fde_metrics"):
+        report["fde_metrics"] = run_meta["fde_metrics"]
     report["certificate"] = build_certificate(run_meta, tasks, evals, summary, cfg, mode)
     return report
 
@@ -151,6 +153,17 @@ def render_summary_md(report: dict[str, Any]) -> str:
             add("- " + str(n))
         add("")
 
+    fde = report.get("fde_metrics") or {}
+    if fde:
+        add("## 2.1 FDE 指标")
+        add("")
+        add("| 指标 | 值 |")
+        add("| --- | --- |")
+        add("| TaskLib Reuse Ratio | " + _pct((fde.get("tasklib_reuse_ratio") or 0) * 100) + " |")
+        add("| Correction Rounds | " + str(fde.get("correction_rounds", "-")) + " |")
+        add("| T3 theorems | " + str(fde.get("t3_theorems", 0)) + " |")
+        add("| Dynamic loop converged | " + str(fde.get("converged")) + " |")
+        add("")
     add("## 3. 任务结果")
     add("")
     add("| 任务 | 状态 | 分数 | 信任级别 | 失败门禁 |")
@@ -351,6 +364,12 @@ def render_dashboard_html(report: dict[str, Any]) -> str:
                        "static-only 结论不计入"))
     parts.append(_card("pass@1", _pct(summary.get("pass_at_1")), "", _fmt_passk(summary.get("pass_at_k"))))
     parts.append(_card("平均分", str(summary.get("avg_score", 0)), "", "仅用于排序"))
+    fde = report.get("fde_metrics") or {}
+    if fde:
+        parts.append(_card("TaskLib Reuse", _pct((fde.get("tasklib_reuse_ratio") or 0) * 100),
+                           "", "TaskLib 复用比例"))
+        parts.append(_card("Correction Rounds", str(fde.get("correction_rounds", "-")),
+                           "", "Dynamic Schema 自纠偏轮次"))
     parts.append("</div>")
 
     notes = summary.get("notes") or []

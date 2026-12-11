@@ -167,9 +167,29 @@ python3 scripts/leval.py --help         # leval CLI：ontology/formalize/fidelit
 - **Verdict v2 + Refines**：`formal/Lean4AgentEval/VerdictV2.lean` 与 `Refines.lean` 编译通过、无 sorry；
 - **ProposalGate**：合同 weaken/incomparable/unknown 自动拦截，strengthen 进入人工审阅。
 
-**边界**：T2 = Python/SQL 双实现 + Lean 编译检查器差分；业务 T3（守恒/零基数定理）尚未宣称；S5 真实 agent runner 属 M3。
+**边界**：运行时回执为 T2（Python/SQL 双实现 + Lean 编译检查器差分）；业务 T3 由 `formal/Lean4AgentEval/Domain/Sales.lean` 的守恒/零基数定理承担；S5 真实 agent runner 见 §2.9。
 
 实现说明 HTML：[docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)
+
+### 2.9 Spec v0.2：TaskLib + Dynamic Schema + M3 真实运行
+
+按 v0.2 Spec 完成 M1–M3 的纵向实现：
+
+- **M1 TaskLib**：`formal/TaskLib/Core/Provenance.lean`（SoT 环境扩展 + 依赖图血缘）、`Core/GuardedFSM.lean`（guard/apply/invariant + Decidable 探针）、`Algebra/Conservation.lean`（`trace_conserves` 等通用定理），Lean 4.35 编译通过；
+- **Domain 升级**：`formal/Lean4AgentEval/Domain/Sales.lean` 保留旧符号，实例化 GuardedFSM + Conservable，证出 `sales_invariant_preserved`、`sales_step_conserves`、`sales_trace_conserves`（T3 定理共 10 条，无 sorry）；
+- **M2 自纠偏**：`lean_eval/fde/self_correction.py`（LoopStage / ErrorCategory / DynamicSchema / ClarificationTicket / ProgressChecklist）+ `lean_eval/fde_loop.py` 的 `fidelity_to_eval_response` / `run_dynamic_loop`；
+- **M3 真实运行**：`lean_eval/fde/runner.py`（隔离目录、resource 限制、trace 采集、产物哈希）、`pptx.py`（stdlib TCB 抽取）、`proof.py`（TaskLib 增量编译 + T3 挂载）、`verify_run.py`（runtime T2 + model T3 双轨）；`agent.py` / `harvest.py` 提供 LLM FDE 适配协议与 Harvest 门禁；
+- **指标**：`report.py` 支持 TaskLib Reuse Ratio / Correction Rounds / T3 定理数。
+
+一键复现：
+
+```bash
+bash scripts/run_fde_spec_demo.sh   # Spec v0.1 保证平面
+bash scripts/run_fde_m3_demo.sh     # M3 真实 agent + T3
+bash scripts/run_fde_v02_demo.sh    # v0.2 TaskLib + Dynamic Schema
+```
+
+当前实测：10 条 T3 定理、合同 model_evidence_tier=T3、runtime T2、DRT 100,000 组 Python↔SQL 零分歧、自纠偏 2 轮收敛、120 个测试通过。**边界**：在线 LLM FDE 尚未接入（`FdeAgent` 协议 + Replay/确定性替身已就绪）；Harvest 未自动写入 TaskLib 主干；沙箱没有 OS 级网络隔离；完整 Lean 原生 1e5 DRT 待补。
 
 ---
 
@@ -331,7 +351,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 103 个用例）。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 120 个用例）。
 
 ---
 
@@ -360,7 +380,7 @@ python -m unittest discover -s tests -t . -v
 - [docs/09-formalize-review.md](docs/09-formalize-review.md)：formalize 流水线对抗性评审（P0/P1 问题与整改记录）
 - [docs/10-business-lean-roadmap.md](docs/10-business-lean-roadmap.md)：把公司业务拆成 4 条线 / 25 个任务，并给出 T1→T2→T3 Lean 路线
 - [docs/11-ai-fde-lean-agent.md](docs/11-ai-fde-lean-agent.md)：AI FDE × Lean 的端到端方案（验收本体、自动 Lean、自迭代闭环、信任边界）
-- [docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)：Spec v0.1 保证平面实现说明（HTML：架构、九道门禁、演示结果、诚实边界）
+- [docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)：保证平面实现说明（HTML：架构、九道门禁、M3/T3、TaskLib/Dynamic Loop、诚实边界）
 - [roadmaps/00-portfolio.md](roadmaps/00-portfolio.md)：生成出的业务路线图总览（任务矩阵 / Lean 项目 / 阶段计划）
 
 ---

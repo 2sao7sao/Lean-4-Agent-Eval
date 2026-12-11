@@ -6,3 +6,7 @@ leanenv/.lake/
 leanenv/install.log
 .DS_Store
 formalized/
+
+# Lean build artifacts
+*.olean
+*.ilean

@@ -22,9 +22,13 @@ from ..config import load_config
 from ..lean_runner import find_lean
 from .contract import ContractError, contract_diff, freeze_contract, review_proposal
 from .compiler import compile_bundle
+from .drt import run_drt
 from .dsl import load_dsl, typecheck
 from .fidelity import confirm_report, load_json, run_fidelity
 from .ir import diff_ir, load_json as load_json_ir, profile_from_csv, propose_ir, validate_ir, write_json
+from .proof import attach_proof, check_domain_proof
+from .runner import run_agent
+from .verify_run import verify_run
 from .verdict import evaluate_v2, judge, receipt_from_dict
 
 EXIT_OK = 0
@@ -180,6 +184,64 @@ def cmd_verify(args: Any) -> int:
     return EXIT_OK if result.get("overall") == "pass" else EXIT_BLOCKED
 
 
+def cmd_run_agent(args: Any) -> int:
+    run = run_agent(args.input, args.agent, args.out, timeout_sec=args.timeout,
+                    agent_python=args.agent_python)
+    print("run: " + str(Path(args.out) / "run.json"))
+    print("exit_code: " + str(run.get("exit_code")) + " · trace complete: " + str(run.get("trace", {}).get("complete"))
+          + " · events " + str(run.get("trace", {}).get("events")))
+    for name, meta in (run.get("artifacts") or {}).items():
+        print("  artifact " + name + " · " + str(meta.get("sha256"))[:16])
+    if run.get("stderr"):
+        print(run["stderr"][-1200:], file=sys.stderr)
+    return EXIT_OK if run.get("exit_code") == 0 and run.get("trace", {}).get("complete") else EXIT_BLOCKED
+
+
+def cmd_verify_run(args: Any) -> int:
+    report = verify_run(args.contract, args.run, args.bundle, out_dir=args.out, repo_root=Path("."))
+    print("verification: " + str(report.get("verdict", {}).get("overall")))
+    for row in report.get("verdict", {}).get("requirements") or []:
+        print("  " + str(row.get("requirement_id")) + ": " + str(row.get("verdict")))
+    model = report.get("model_evidence") or {}
+    print("runtime tier: T2 · model evidence tier: " + str(model.get("tier"))
+          + " · T3 theorems: " + ", ".join(model.get("theorems") or []))
+    print("trace complete: " + str((report.get("trace") or {}).get("complete")))
+    print("report: " + str(Path(args.out) / "verify_report.json") if args.out else "report: (not written)")
+    return EXIT_OK if report.get("verdict", {}).get("overall") == "pass" else EXIT_BLOCKED
+
+
+def cmd_proof_check(args: Any) -> int:
+    proof = check_domain_proof(args.domain, args.out)
+    print("domain proof: " + str(proof.get("status")) + " · tier " + str(proof.get("tier"))
+          + " · compile " + str((proof.get("compile") or {}).get("ok")))
+    print("theorems: " + ", ".join(proof.get("theorems") or []))
+    if proof.get("forbidden_hits"):
+        print("forbidden: " + ", ".join(proof["forbidden_hits"]), file=sys.stderr)
+    return EXIT_OK if proof.get("status") == "proved" else EXIT_BLOCKED
+
+
+def cmd_contract_attach(args: Any) -> int:
+    try:
+        contract = attach_proof(args.contract, args.proof, args.out)
+    except ValueError as exc:
+        print("挂载失败: " + str(exc), file=sys.stderr)
+        return EXIT_BLOCKED
+    print("contract (T3 model evidence): " + str(args.out))
+    print("contract_hash: " + str(contract.get("contract_hash"))
+          + " · model_evidence_tier: " + str(contract.get("model_evidence_tier")))
+    return EXIT_OK
+
+
+def cmd_drt(args: Any) -> int:
+    result = run_drt(args.bundle, n=args.n)
+    print("DRT: n=" + str(result.get("n")) + " · ok=" + str(result.get("ok"))
+          + " · mismatches=" + str(len(result.get("mismatches") or [])))
+    if args.out:
+        Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("report: " + str(args.out))
+    return EXIT_OK if result.get("ok") else EXIT_BLOCKED
+
+
 def cmd_doctor(args: Any) -> int:
     cfg = load_config()
     lean = find_lean(cfg)
@@ -243,12 +305,46 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("--new", required=True)
     diff.add_argument("--old-contract", action="store_true", help="old 是冻结合同 JSON（默认是 spec.dsl）")
     diff.set_defaults(func=cmd_contract_diff)
+    attach = con_sub.add_parser("attach-proof", help="把 T3 domain proof 挂到合同（新版本）")
+    attach.add_argument("--contract", default=BUILD_DEFAULT + "/contract.frozen.json")
+    attach.add_argument("--proof", default=BUILD_DEFAULT + "-m3/proof_report.json")
+    attach.add_argument("--out", default=BUILD_DEFAULT + "/contract.t3.json")
+    attach.set_defaults(func=cmd_contract_attach)
 
     proposal = sub.add_parser("proposal", help="FDE 提案门禁")
     prop_sub = proposal.add_subparsers(dest="proposal_action", required=True)
     review = prop_sub.add_parser("review", help="审阅合同/本体提案")
     review.add_argument("--proposal", required=True)
     review.set_defaults(func=cmd_proposal_review)
+
+    run_agent_cmd = sub.add_parser("run", help="M3：运行真实 agent（沙箱 + trace 采集）")
+    run_agent_cmd.add_argument("--contract", default=BUILD_DEFAULT + "/contract.t3.json")
+    run_agent_cmd.add_argument("--agent", default="examples/fde/sales/agent/sales_agent.py")
+    run_agent_cmd.add_argument("--input", default="examples/fde/sales/agent/input")
+    run_agent_cmd.add_argument("--out", default=BUILD_DEFAULT + "-m3/run")
+    run_agent_cmd.add_argument("--timeout", type=int, default=120)
+    run_agent_cmd.add_argument("--agent-python", default=None)
+    run_agent_cmd.set_defaults(func=cmd_run_agent)
+
+    verify_run_cmd = sub.add_parser("verify-run", help="M3：真实 run → Receipt v2 / Verdict v2")
+    verify_run_cmd.add_argument("--contract", default=BUILD_DEFAULT + "/contract.t3.json")
+    verify_run_cmd.add_argument("--run", default=BUILD_DEFAULT + "-m3/run")
+    verify_run_cmd.add_argument("--bundle", default=BUILD_DEFAULT + "/bundle")
+    verify_run_cmd.add_argument("--out", default=BUILD_DEFAULT + "-m3/verify")
+    verify_run_cmd.set_defaults(func=cmd_verify_run)
+
+    drt = sub.add_parser("drt", help="Python ↔ SQL 随机差分")
+    drt.add_argument("--bundle", default=BUILD_DEFAULT + "/bundle")
+    drt.add_argument("--n", type=int, default=10000)
+    drt.add_argument("--out", default=BUILD_DEFAULT + "-m3/drt.json")
+    drt.set_defaults(func=cmd_drt)
+
+    proof = sub.add_parser("proof", help="T3 domain proof")
+    proof_sub = proof.add_subparsers(dest="proof_action", required=True)
+    proof_check = proof_sub.add_parser("check", help="检查 Domain/Sales.lean")
+    proof_check.add_argument("--domain", default="formal/Lean4AgentEval/Domain/Sales.lean")
+    proof_check.add_argument("--out", default=BUILD_DEFAULT + "-m3/proof_report.json")
+    proof_check.set_defaults(func=cmd_proof_check)
 
     verify = sub.add_parser("verify", help="Receipt v2 -> Verdict v2")
     verify.add_argument("--contract", default=BUILD_DEFAULT + "/contract.frozen.json")

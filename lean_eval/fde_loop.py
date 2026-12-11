@@ -20,6 +20,10 @@ from typing import Any
 
 from .config import deep_merge, load_config
 from .formalize import formalize
+from .fde.self_correction import (
+    CorrectionDecision, DynamicSchema, EvalResponse, LoopStage, ProgressChecklist,
+    SelfCorrectionStateMachine, fidelity_to_eval_response, run_dynamic_loop as _run_dynamic_loop,
+)
 from .ontology import analyze_ontology, compile_ontology, diagnose_certificate, load_ontology, render_diagnosis
 from .score import evaluate_task
 from .trace import load_traces
@@ -129,6 +133,22 @@ def run_loop(ontology_path: str | Path, out_dir: str | Path,
     write_json(out / "loop_report.json", report)
     write_text(out / "loop_report.md", render_loop_report(report, ontology))
     return report
+
+
+def run_dynamic_loop(task_id: str, out_dir: Any, round_evaluator: Any,
+                     max_rounds: int = 6, max_schema_evolutions: int = 3,
+                     max_proof_retries: int = 2,
+                     state_machine: Any = None) -> dict[str, Any]:
+    """按轮执行评估并调用 SelfCorrectionStateMachine.route()。
+
+    round_evaluator(round_no, schema) -> EvalResponse。
+    本体演化时自动重置 proof_retries；输出 dynamic_loop_report.json。
+    """
+    return _run_dynamic_loop(task_id, out_dir, round_evaluator,
+                             max_rounds=max_rounds,
+                             max_schema_evolutions=max_schema_evolutions,
+                             max_proof_retries=max_proof_retries,
+                             state_machine=state_machine)
 
 
 def render_loop_report(report: dict[str, Any], ontology: dict[str, Any]) -> str:

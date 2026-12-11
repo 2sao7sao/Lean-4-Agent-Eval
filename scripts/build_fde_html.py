@@ -48,12 +48,21 @@ verdict = load(BASE / "verdict.json", {})
 weaken = load(BASE / "proposal_weaken.json", {})
 strengthen = load(BASE / "proposal_strengthen.json", {})
 diff_weaken = load(BASE / "diff_weaken.json", {})
+M3 = ROOT / "formalized" / "fde_sales_demo-m3"
+proof = load(M3 / "proof_report.json", {})
+run = load(M3 / "run" / "run.json", {})
+verify = load(M3 / "verify" / "verify_report.json", {})
+drt = load(M3 / "drt.json", {})
+M3V2 = ROOT / "formalized" / "fde_sales_demo-v02"
+dynamic = load(M3V2 / "dynamic" / "dynamic_loop_report.json", {})
+fde_metrics = load(M3V2 / "fde_metrics.json", {})
 
 gates = report.get("gates") or []
 passed = sum(1 for g in gates if g.get("verdict") == "pass")
 lean_text = (BASE / "bundle" / "SalesModel.lean").read_text(encoding="utf-8") if (BASE / "bundle" / "SalesModel.lean").exists() else ""
 dsl_text = (ROOT / "examples" / "fde" / "sales" / "spec.dsl").read_text(encoding="utf-8")
 verdict_lean = (ROOT / "formal" / "Lean4AgentEval" / "VerdictV2.lean").read_text(encoding="utf-8")
+domain_lean = (ROOT / "formal" / "Lean4AgentEval" / "Domain" / "Sales.lean").read_text(encoding="utf-8")
 
 metrics = [
     ("Ontology IR", trunc(ir.get("content_hash"))),
@@ -62,6 +71,11 @@ metrics = [
     ("Fidelity", str(passed) + "/9 gates"),
     ("Evidence tier", str(contract.get("evidence_tier") or "T2")),
     ("Verdict", str(verdict.get("overall") or "pass")),
+    ("Agent run", trunc(run.get("run_hash"))),
+    ("Model evidence", str((verify.get("tier_summary") or {}).get("model") or "—")),
+    ("DRT", str(drt.get("n") or 0) + " / " + ("0 mismatch" if drt.get("ok") else "mismatch")),
+    ("TaskLib reuse", str(fde_metrics.get("tasklib_reuse_ratio"))),
+    ("Correction rounds", str(fde_metrics.get("correction_rounds"))),
 ]
 
 stage_rows = [
@@ -70,7 +84,7 @@ stage_rows = [
     ("S2 Formalize", "Spec-DSL 解析 → 类型检查 → Lean / Python / SQL bundle + 哈希", "lean_eval/fde/dsl.py · compiler.py", "已实现（sales 子集）"),
     ("S3 Fidelity Gate", "G1–G9；人工确认前 G9=UNKNOWN，阻断冻结", "lean_eval/fde/fidelity.py", "已实现（确定性门禁）"),
     ("S4 Case Synthesis", "MVP 用 cases.json + 随机差分；类型驱动生成待 M4", "examples/fde/sales/cases.json", "部分实现"),
-    ("S5 Run & Trace", "MVP 只校验生成物；真实 agent runner 属 M3", "—", "未实现"),
+    ("S5 Run & Trace", "本地 command adapter + 沙箱目录 + trace 采集 + PPTX 抽取（M3）", "lean_eval/fde/runner.py · pptx.py", "已实现 MVP"),
     ("S6 Layered Verify", "Receipt v2 / Verdict v2 / Refines（Python + Lean）", "lean_eval/fde/verdict.py · formal/Lean4AgentEval", "已实现核心"),
     ("S7 Self-iterate", "外环 ProposalGate + 合同强弱分类；内环优化器待 M6", "lean_eval/fde/contract.py", "部分实现"),
 ]
@@ -113,7 +127,18 @@ module_rows = [
     ("合同 / 提案", "lean_eval/fde/contract.py", "冻结、ensures 强弱分类、ProposalGate"),
     ("Verdict v2", "lean_eval/fde/verdict.py", "T0–T3、Receipt、judge、aggregate"),
     ("Lean 判定核心", "formal/Lean4AgentEval/VerdictV2.lean", "judge 的 4 条定理；Refines 定义与定理"),
-    ("CLI", "scripts/leval.py", "ontology/formalize/fidelity/contract/proposal/verify/doctor"),
+    ("M3 Runner", "lean_eval/fde/runner.py", "本地 agent adapter / 隔离目录 / trace 采集 / 产物哈希"),
+    ("PPTX TCB", "lean_eval/fde/pptx.py", "stdlib zip+XML 抽取幻灯片文本与数字（TCB）"),
+    ("TaskLib Core", "formal/TaskLib/Core", "Provenance / GuardedFSM（import Lean 环境扩展）"),
+    ("TaskLib Algebra", "formal/TaskLib/Algebra/Conservation.lean", "trace_conserves / MonotonicTransition / SoD"),
+    ("Self-Correction", "lean_eval/fde/self_correction.py", "LoopStage / ErrorCategory / DynamicSchema / 状态机 / 动态闭环"),
+    ("FDE Agent", "lean_eval/fde/agent.py", "确定性替身 / Replay / 可调用 LLM 适配协议"),
+    ("Harvest Gate", "lean_eval/fde/harvest.py", "通用引理入 TaskLib 的门禁（去客户化/无 sorry/可编译）"),
+    ("FDE Metrics", "lean_eval/fde/metrics.py", "TaskLib Reuse Ratio / Correction Rounds / T3 定理数"),
+    ("T3 Domain", "lean_eval/fde/proof.py", "Domain/Sales.lean 检查与合同挂载"),
+    ("Run Verify", "lean_eval/fde/verify_run.py", "真实 run + contract → Receipt v2 / Verdict v2"),
+    ("DRT", "lean_eval/fde/drt.py", "Python ↔ SQL 随机差分（100k）"),
+    ("CLI", "scripts/leval.py", "ontology/formalize/fidelity/contract/proposal/run/verify-run/drt/verify"),
 ]
 
 stage_html = "\n".join(
@@ -207,10 +232,10 @@ footer{padding:42px 0 70px;color:var(--muted);font-size:14px}
 
 body = []
 body.append("<header><div class=\"wrap\">")
-body.append("<div class=\"eyebrow\">Lean-4-Agent-Eval × AI FDE · Spec v0.1 · Implementation Note</div>")
+body.append("<div class=\"eyebrow\">Lean-4-Agent-Eval × AI FDE · Spec v0.2 · Implementation Note</div>")
 body.append("<h1>把模糊需求变成<em>可复核合同</em>：<br>一套可运行的保证平面</h1>")
 body.append("<p class=\"lead\">不是又一个 FDE agent，而是它的验收与保证平面：Ontology IR → Spec-DSL → Lean/Python/SQL bundle → 九道保真度门禁 → 冻结合同 → 分级回执 → 自迭代提案门禁。本页说明 Spec v0.1 在当前仓库中的实现方式、演示结果与诚实边界。</p>")
-body.append("<div class=\"pills\"><span class=\"pill\">S0–S3/S6 <b>已实现</b></span><span class=\"pill\">G1–G9 <b>确定性门禁</b></span><span class=\"pill\">合同 <b>T2 冻结</b></span><span class=\"pill\">T3 <b>判定核心已证明</b></span><span class=\"pill\">业务 T3 <b>未宣称</b></span></div>")
+body.append("<div class=\"pills\"><span class=\"pill\">S0–S3/S6 <b>已实现</b></span><span class=\"pill\">M3 <b>真实 agent run</b></span><span class=\"pill\">G1–G9 <b>确定性门禁</b></span><span class=\"pill\">合同 <b>T2 runtime</b></span><span class=\"pill\">T3 <b>守恒/零基数已证明</b></span><span class=\"pill\">DRT <b>100k</b></span><span class=\"pill\">v0.2 <b>TaskLib + Dynamic Loop</b></span></div>")
 body.append("<div class=\"grid\" style=\"margin-top:30px\">" + metric_html + "</div>")
 body.append("</div></header>")
 
@@ -256,6 +281,62 @@ body.append("<h3>3.1 合同与回执</h3>")
 body.append("<div class=\"kv\"><span>evidence_tier " + esc(contract.get("evidence_tier")) + "</span><span>intent_confirmed " + esc(contract.get("intent_confirmed")) + "</span><span>verdict " + esc(verdict.get("overall")) + "</span><span>requirements " + esc(len(contract.get("requirements") or [])) + "</span><span>ensures " + esc(", ".join(contract.get("ensures") or [])) + "</span></div>")
 body.append("<h3>3.2 放宽合同会被机器拦截</h3><table><thead><tr><th>提案</th><th>决策</th><th>分类</th><th>说明</th></tr></thead><tbody>" + proposal_html + "</tbody></table>")
 body.append("<p class=\"note\">diff: class=" + esc(diff_weaken.get("class")) + "；weaken / incomparable / unknown 不允许由自动循环产生或批准。</p>")
+
+# ---- M3：真实 agent run + T3 domain proof ----
+receipts = (verify.get("verdict") or {}).get("requirements") or []
+proof_theorems = proof.get("theorems") or []
+run_trace = run.get("trace") or {}
+pptx_facts = (verify.get("artifact_checks") or {}).get("pptx_facts") or {}
+model_tier = (verify.get("tier_summary") or {}).get("model") or "—"
+body.append("<div id=\"m3\"></div>")
+body.append("<h3>3.3 M3：真实 agent run + T3 升级</h3>")
+body.append("<p class=\"sub\">Runner 在隔离目录执行本地 agent adapter，采集工具边界 trace，捆绑 analysis.json 与 report.pptx 哈希；Runtime 仍按 T2 校验，模型证据由 Domain/Sales.lean 的 T3 定理承担。</p>")
+body.append("<div class=\"grid\">")
+for label, value in [
+    ("agent run", trunc(run.get("run_hash"))),
+    ("trace", str(run_trace.get("events", 0)) + " events · complete=" + str(run_trace.get("complete"))),
+    ("runtime tier", str((verify.get("tier_summary") or {}).get("runtime") or "T2")),
+    ("model evidence", str(model_tier)),
+    ("T3 theorems", str(len(proof_theorems))),
+    ("PPTX slides", str(pptx_facts.get("slide_count") or 0)),
+    ("DRT", str(drt.get("n") or 0) + " · " + ("0 mismatch" if drt.get("ok") else "mismatch")),
+    ("verification", str((verify.get("verdict") or {}).get("overall") or "—")),
+]:
+    body.append("<div class=\"metric\"><span>" + esc(label) + "</span><b>" + esc(value) + "</b></div>")
+body.append("</div>")
+body.append("<h4>T3 domain proof：守恒与零基数（无 sorry）</h4>")
+body.append("<div class=\"kv\"><span>status " + esc(proof.get("status")) + "</span><span>tier " + esc(proof.get("tier")) + "</span><span>file hash " + esc(trunc(proof.get("file_hash"))) + "</span><span>theorems " + esc(", ".join(proof_theorems)) + "</span></div>")
+body.append(code("\n\n".join([ln for ln in domain_lean.splitlines() if "theorem conservation" in ln or "theorem zero_base" in ln or "theorem growth_defined" in ln or "theorem model_satisfies_spec" in ln]), 900))
+body.append("<h4>真实 run 与 Receipts</h4>")
+body.append("<div class=\"kv\"><span>exit " + esc(run.get("exit_code")) + "</span><span>events " + esc(run_trace.get("events")) + "</span><span>tool calls " + esc(", ".join(run_trace.get("tool_calls") or [])) + "</span><span>trace complete " + esc(run_trace.get("complete")) + "</span></div>")
+receipt_rows = "".join(
+    "<tr><td><b>" + esc(r.get("requirement_id")) + "</b></td><td><span class=\"badge " + esc(r.get("verdict")) + "\">" + esc(str(r.get("verdict")).upper()) + "</span></td><td>" + esc(r.get("min_tier")) + "</td></tr>"
+    for r in receipts
+)
+body.append("<table><thead><tr><th>Requirement</th><th>Runtime receipt</th><th>min tier</th></tr></thead><tbody>" + receipt_rows + "</tbody></table>")
+body.append("<p class=\"note\">产物：analysis.json / report.pptx / trace.jsonl。PPTX facts: slides=" + esc(pptx_facts.get("slide_count")) + " · missing_numbers=" + esc(pptx_facts.get("missing_numbers")) + " · zero_base_mentioned=" + esc(pptx_facts.get("zero_base_mentioned")) + "。runtime 回执 T2；模型性质 T3，二者不混写。</p>")
+
+# ---- v0.2：TaskLib + Dynamic Schema ----
+trace_rows = (dynamic.get("correction_trace") or [])
+body.append("<h3>3.4 v0.2：TaskLib + Dynamic Schema 自纠偏</h3>")
+body.append("<p class=\"sub\">TaskLib 提供 GuardedFSM / Conservation / Provenance；SelfCorrectionStateMachine 把 G1–G9 阻塞转为 ErrorCategory → 路由动作 → DynamicSchema 演化。LLM FDE 通过 FdeAgent 协议接入（确定性替身 / Replay / Callable），产物仍是候选。</p>")
+body.append("<div class=\"grid\">")
+for label, value in [
+    ("TaskLib reuse", str(fde_metrics.get("tasklib_reuse_ratio"))),
+    ("correction rounds", str(fde_metrics.get("correction_rounds"))),
+    ("T3 theorems", str(fde_metrics.get("t3_theorems"))),
+    ("dynamic loop", str(dynamic.get("final_stage")) + " · converged=" + str(dynamic.get("converged"))),
+]:
+    body.append("<div class=\"metric\"><span>" + esc(label) + "</span><b>" + esc(value) + "</b></div>")
+body.append("</div>")
+trace_html = "".join(
+    "<tr><td>" + esc(t.get("round")) + "</td><td><code>" + esc(t.get("category")) + "</code></td><td>"
+    + esc(t.get("action")) + "</td><td>" + esc(t.get("next_stage")) + "</td><td>"
+    + esc(t.get("schema_version")) + "</td></tr>"
+    for t in trace_rows
+)
+body.append("<table><thead><tr><th>Round</th><th>ErrorCategory</th><th>Action</th><th>Stage</th><th>Schema v</th></tr></thead><tbody>" + trace_html + "</tbody></table>")
+body.append("<p class=\"note\">第一轮 G4/G8 实证反例触发 <code>evolve_dynamic_schema</code> 并重置 proof_retries；第二轮全门禁 + T3 通过后进入 Harvest/COMPLETED。TaskLib 模块：" + esc(", ".join(m.get("module") for m in (proof.get("tasklib") or {}).get("modules") or [])) + "。</p>")
 body.append("</div></section>")
 
 body.append("<section id=\"code\"><div class=\"wrap\">")
@@ -269,12 +350,15 @@ body.append("</div></section>")
 body.append("<section id=\"boundary\"><div class=\"wrap\">")
 body.append("<h2>5. 诚实边界（与 Spec 对齐）</h2><div class=\"boundary\"><ul>")
 for item in [
-    "本轮最高运行时等级是 T2：Python/SQL 双实现 + Lean 编译检查器参与固定用例差分；没有业务定理证明，因此不宣称 T3 业务验证。",
-    "生成 Lean 文件是“可执行模型 + #eval 用例”，不含 model_satisfies_spec / spec_satisfiable 定理；Domain/Sales.lean 是后续 M4/M5 交付。",
+    "运行时回执最高 T2；模型证据通过 Domain/Sales.lean 的 conservation / zero_base / sales_trace_conserves 等定理达到 T3。T3 描述模型/规格性质，不表示每次运行被 Lean 内核证明。",
+    "TaskLib 已落地 Provenance / GuardedFSM / Conservation；Domain/Sales.lean 保留旧符号并实例化 GuardedFSM + Conservable，T3 定理数 10 条（无 sorry）。",
+    "Provenance 使用 Lean 环境扩展（import Lean）持久化 SoT；GuardedFSM/Conservation 只依赖 Init。TaskLib 编译由 proof.py 的 build_tasklib 增量完成。",
+    "M2 自纠偏状态机 + run_dynamic_loop 已实现：G4/G8 反例触发 DynamicSchema 演化并重置 proof_retries；超预算升级 ClarificationTicket。",
+    "M3 的 LLM FDE 目前是 FdeAgent 协议 + 确定性替身 / Replay / Callable 适配；未调用在线 LLM；Harvest Gate 已实现但未自动写入 TaskLib 主干。",
+    "TaskLib Reuse Ratio MVP 以领域证明导入 TaskLib 记为 1.0；生产需按依赖常量精确统计。",
     "G6/G7/G9 需要人的输入：澄清决策、回译审查、合同确认。MVP 用 JSON 文件模拟；生产必须接 M1 状态机、SSO 与审批系统。",
-    "LLM 角色（OntologyArchitect / Formalizer / Skeptic / BackTranslator / Prover）在 MVP 中是确定性模板或人工流程，尚未接入 LLM。",
-    "S5 真实 agent 运行器、trace 采集、pptx 抽取属于 M3；本 MVP 只验证生成物与差分，不报告真实 agent 成功率。",
-    "Spec `5.4 的 Lean 草案在本仓库以 VerdictV2.lean 落地并编译通过；它证明的是判定核心性质，不是业务规格性质。",
+    "S5 已接本地 command adapter、隔离目录、trace 采集与 stdlib PPTX 抽取；沙箱未做 OS 级网络隔离，真实业务 agent 适配器仍待接入。",
+    "DRT 100k 是 Python ↔ SQL 随机输入；Lean 侧是固定用例差分 + T3 定理，完整 Lean 原生 1e5 DRT 仍未完成。",
 ]:
     body.append("<li>" + esc(item) + "</li>")
 body.append("</ul></div>")
@@ -283,14 +367,14 @@ body.append("</div></section>")
 body.append("<section id=\"roadmap\"><div class=\"wrap\">")
 body.append("<h2>6. 与 Spec 里程碑的对应</h2><div class=\"roadmap\">")
 for phase, title, desc in [
-    ("M3", "真实文件与运行器", "Runner / 沙箱 / trace 采集 / pptx 抽取 / Domain/Sales.lean；下一阶段"),
-    ("M4", "本体 + DSL + 自动形式化 v0", "本轮已交付 IR / DSL 子集 / 编译器 / Lint / G1–G4、G8 的 MVP；真实 M1 输入待接"),
-    ("M5", "完整保真度门禁", "G5–G7、G9、Skeptic/BackTranslator、Spec 控制集；本轮为确定性 MVP"),
-    ("M6–M7", "分层验证 / 自迭代 / 第二领域", "Receipt v2 已落地；内环优化器、校准 judge、第二领域待建"),
+    ("M1", "TaskLib 编译接入", "Provenance / GuardedFSM / Conservation 编译通过；Domain/Sales.lean 已实例化并证出 sales_invariant_preserved / sales_trace_conserves"),
+    ("M2", "自纠偏状态机", "self_correction.py + run_dynamic_loop；11 个测试覆盖证明修复、反例演化、超预算 ticket"),
+    ("M3", "真实 runner + Harvest", "runner / 隔离目录 / trace / PPTX / Domain 10 定理；LLM FDE 仍为协议 + Replay/确定性替身，Harvest 未自动入主干"),
+    ("M4–M7", "完整保真度 / 第二领域", "IR/DSL/G1–G9/ProposalGate 已落地；校准 judge、第二领域、在线 LLM 仍待建"),
 ]:
     body.append("<div class=\"card\"><span>" + phase + "</span><h4>" + title + "</h4><p>" + desc + "</p></div>")
 body.append("</div>")
-body.append("<h3>复现</h3>" + code("bash scripts/run_fde_spec_demo.sh\n# 产物：formalized/fde_sales_demo/\n# 说明页：docs/12-fde-spec-implementation.html", 500))
+body.append("<h3>复现</h3>" + code("bash scripts/run_fde_spec_demo.sh\\nbash scripts/run_fde_m3_demo.sh\\nbash scripts/run_fde_v02_demo.sh\\n# 产物：formalized/fde_sales_demo/、-m3/、-v02/\\n# 说明页：docs/12-fde-spec-implementation.html", 500))
 body.append("</div></section>")
 
 body.append("<footer><div class=\"wrap\">")
@@ -300,12 +384,16 @@ body.append("<div class=\"pills\" style=\"margin-top:14px\">"
             + "<span class=\"pill\">" + link("lean_eval/fde/compiler.py", "compiler") + "</span>"
             + "<span class=\"pill\">" + link("lean_eval/fde/fidelity.py", "fidelity gates") + "</span>"
             + "<span class=\"pill\">" + link("formal/Lean4AgentEval/VerdictV2.lean", "VerdictV2.lean") + "</span>"
+            + "<span class=\"pill\">" + link("formal/Lean4AgentEval/Domain/Sales.lean", "Domain/Sales.lean") + "</span>"
+            + "<span class=\"pill\">" + link("lean_eval/fde/runner.py", "M3 runner") + "</span>"
+            + "<span class=\"pill\">" + link("formal/TaskLib/Core/GuardedFSM.lean", "TaskLib.GuardedFSM") + "</span>"
+            + "<span class=\"pill\">" + link("lean_eval/fde/self_correction.py", "self-correction") + "</span>"
             + "</div>")
 body.append("</div></footer>")
 
 doc = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" \
       "<title>Lean-4-Agent-Eval × AI FDE · 实现说明</title><style>" + CSS + "</style></head><body>" \
-      "<nav><div class=\"wrap\"><b>LEVAL × AI FDE</b><a href=\"#position\">定位</a><a href=\"#architecture\">架构</a><a href=\"#gates\">门禁</a><a href=\"#demo\">演示</a><a href=\"#code\">实现</a><a href=\"#boundary\">边界</a><a href=\"#roadmap\">路线</a></div></nav>" \
+      "<nav><div class=\"wrap\"><b>LEVAL × AI FDE</b><a href=\"#position\">定位</a><a href=\"#architecture\">架构</a><a href=\"#gates\">门禁</a><a href=\"#demo\">演示</a><a href=\"#m3\">M3/T3</a><a href=\"#code\">实现</a><a href=\"#boundary\">边界</a><a href=\"#roadmap\">路线</a></div></nav>" \
       + "".join(body) + "</body></html>"
 
 OUT.write_text(doc, encoding="utf-8")
