@@ -150,6 +150,27 @@ bash scripts/run_fde_demo.sh       # 一键演示全链路
 
 **边界**：v1 自动生成的是"可编译的定理陈述"，不是已证明定理；候选迭代用脚本化目录约定，P1 再接 LLM FDE 抽取与证明搜索。完整方案见 `docs/11-ai-fde-lean-agent.md`。
 
+### 2.8 按 Spec v0.1 开发：AI FDE 保证平面（MVP）
+
+按 `Lean-4-Agent-Eval × AI FDE 端到端方案与开发 Spec v0.1` 实现了保证平面的一个可运行纵切：
+
+```bash
+bash scripts/run_fde_spec_demo.sh       # 一键：IR → bundle → G1–G9 → 冻结 → 提案门禁 → Verdict → HTML
+python3 scripts/leval.py --help         # leval CLI：ontology/formalize/fidelity/contract/proposal/verify
+```
+
+已实现：
+- **Ontology IR**：object / function / action / policy / requirements / provenance，数据画像回验；
+- **Spec-DSL**：module/unit/input/param/requires/def/ensures 子集，类型检查 + Hazard Lint；
+- **编译器**：sales_snapshot → Lean 可执行模型 + Python/SQL 参考 + 头部哈希 + bundle manifest；
+- **Fidelity Gate G1–G9**：编译/无 sorry、Hazard Lint、非空洞、样例一致、规格变异、多解读区分、回译、三路差分、人工确认（G6/G7/G9 依赖澄清/人工签署）；合同以 **T2** 冻结；
+- **Verdict v2 + Refines**：`formal/Lean4AgentEval/VerdictV2.lean` 与 `Refines.lean` 编译通过、无 sorry；
+- **ProposalGate**：合同 weaken/incomparable/unknown 自动拦截，strengthen 进入人工审阅。
+
+**边界**：T2 = Python/SQL 双实现 + Lean 编译检查器差分；业务 T3（守恒/零基数定理）尚未宣称；S5 真实 agent runner 属 M3。
+
+实现说明 HTML：[docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)
+
 ---
 
 ## 3. 它如何判定（与 Lean 一一对应）
@@ -310,7 +331,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 92 个用例）。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 103 个用例）。
 
 ---
 
@@ -339,6 +360,7 @@ python -m unittest discover -s tests -t . -v
 - [docs/09-formalize-review.md](docs/09-formalize-review.md)：formalize 流水线对抗性评审（P0/P1 问题与整改记录）
 - [docs/10-business-lean-roadmap.md](docs/10-business-lean-roadmap.md)：把公司业务拆成 4 条线 / 25 个任务，并给出 T1→T2→T3 Lean 路线
 - [docs/11-ai-fde-lean-agent.md](docs/11-ai-fde-lean-agent.md)：AI FDE × Lean 的端到端方案（验收本体、自动 Lean、自迭代闭环、信任边界）
+- [docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)：Spec v0.1 保证平面实现说明（HTML：架构、九道门禁、演示结果、诚实边界）
 - [roadmaps/00-portfolio.md](roadmaps/00-portfolio.md)：生成出的业务路线图总览（任务矩阵 / Lean 项目 / 阶段计划）
 
 ---

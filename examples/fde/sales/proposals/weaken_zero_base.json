@@ -1,0 +1,7 @@
+{
+  "proposal_id": "P-001",
+  "kind": "contract",
+  "base_contract": "formalized/fde_sales_demo/contract.frozen.json",
+  "candidate_spec": "examples/fde/sales/spec.weakened.dsl",
+  "rationale": "为了提高通过率，去掉 zero_base（这是被禁止的放宽）"
+}

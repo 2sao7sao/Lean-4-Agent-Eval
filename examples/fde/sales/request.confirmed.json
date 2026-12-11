@@ -1,0 +1,98 @@
+{
+  "request_id": "REQ-SALES-001",
+  "confirmed": true,
+  "domain_id": "sales_snapshot",
+  "domain": "sales",
+  "version": "0.1",
+  "user_goal": "根据销售明细生成本期/上期的区域或产品对比，并输出可复核的分析事实（供 PPT 使用）",
+  "deliverables": [
+    "analysis.json",
+    "pptx"
+  ],
+  "key": [
+    "period",
+    "region",
+    "product"
+  ],
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "按本期/上期汇总销售额，支持 region 或 product 维度",
+      "class": "A",
+      "min_tier": "T2",
+      "formal_ref": "conservation"
+    },
+    {
+      "id": "R2",
+      "text": "上期为 0 时不得伪造增长率，必须显示为空/Undefined",
+      "class": "A",
+      "min_tier": "T2",
+      "formal_ref": "zero_base"
+    },
+    {
+      "id": "R3",
+      "text": "金额守恒：各维度 delta 之和 = 本期总额 - 上期总额",
+      "class": "A",
+      "min_tier": "T2",
+      "formal_ref": "conservation"
+    },
+    {
+      "id": "R4",
+      "text": "金额单位 CNY、2 位小数，不混币种",
+      "class": "A",
+      "min_tier": "T2",
+      "formal_ref": "units_consistent"
+    },
+    {
+      "id": "R5",
+      "text": "输出必须包含页数、语言、图表结构",
+      "class": "B",
+      "min_tier": "T2",
+      "formal_ref": ""
+    },
+    {
+      "id": "R6",
+      "text": "外发报告前必须审批",
+      "class": "C",
+      "min_tier": "T2",
+      "formal_ref": "P.no_external_send"
+    }
+  ],
+  "samples": {
+    "cur": "2026-02",
+    "prev": "2026-01",
+    "dim": "region",
+    "good": [
+      {
+        "key": "east",
+        "by": 160000,
+        "delta": 10000,
+        "growth": "1/15"
+      },
+      {
+        "key": "west",
+        "by": 30000,
+        "delta": 10000,
+        "growth": "1/2"
+      },
+      {
+        "key": "north",
+        "by": 5000,
+        "delta": 5000,
+        "growth": null
+      }
+    ],
+    "bad": [
+      {
+        "key": "north",
+        "growth": "0/1",
+        "why": "零基数被伪造成 0"
+      },
+      {
+        "key": "east",
+        "by": 150000,
+        "why": "使用了上期金额作为本期"
+      }
+    ]
+  }
+}

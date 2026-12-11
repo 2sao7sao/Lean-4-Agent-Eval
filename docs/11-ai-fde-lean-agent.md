@@ -1,5 +1,7 @@
 # AI FDE × Lean：从业务需求到可自迭代验证闭环
 
+> Spec v0.1 的工程实现与 HTML 说明见 [docs/12-fde-spec-implementation.html](12-fde-spec-implementation.html)（IR / DSL / G1–G9 / 合同冻结 / ProposalGate / Verdict v2）。
+>
 > 本文是 lean4agent 的产品/技术方案 v2：把 **AI FDE（Forward Deployed Engineer）** 与 **Lean 形式化验证** 结合，形成
 > **需求 → 验收本体 → 自动 task → 自动 Lean 证明义务 → 自动评估 → 失败归因 → 修复 → 再评估** 的闭环。
 > 已有基础：docs/08（需求→类 Lean 任务）、docs/10（业务拆解与 Lean 路线）、lean_eval 评估器、FDE MVP（ontology/leanify/fde_loop）。

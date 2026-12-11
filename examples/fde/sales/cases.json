@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {
+      "id": "C1-region",
+      "cur": "2026-02",
+      "prev": "2026-01",
+      "dim": "region",
+      "keys": [
+        "east",
+        "west",
+        "north"
+      ]
+    },
+    {
+      "id": "C2-product",
+      "cur": "2026-02",
+      "prev": "2026-01",
+      "dim": "product",
+      "keys": [
+        "A",
+        "B"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lean-4-Agent-Eval × AI FDE · 实现说明</title><style>
+:root{--bg:#0b1020;--panel:#111a33;--panel2:#182544;--text:#e8eefc;--muted:#94a3c7;--line:#243356;--accent:#5eead4;--accent2:#a78bfa;--warn:#fbbf24;--bad:#fb7185;--ok:#34d399;--code:#0a0f1e;--max:1180px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1d2b52 0%,transparent 60%),var(--bg);color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:22px;align-items:center;height:60px;overflow:auto;white-space:nowrap}
+nav b{color:var(--accent);font-size:14px;letter-spacing:.04em}nav a{color:var(--muted);font-size:13px}
+nav a:hover{color:var(--text)}
+header{padding:72px 0 36px;border-bottom:1px solid var(--line)}
+.eyebrow{color:var(--accent);font-size:13px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:14px}
+h1{font-size:clamp(34px,5vw,58px);line-height:1.12;margin:0 0 18px;letter-spacing:-.02em}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{max-width:820px;color:var(--muted);font-size:19px;margin:0}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.pill{border:1px solid var(--line);background:rgba(17,26,51,.7);color:var(--muted);padding:7px 12px;border-radius:999px;font-size:13px}
+.pill b{color:var(--text)}
+section{padding:54px 0;border-bottom:1px solid rgba(36,51,86,.65)}
+h2{font-size:30px;margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 26px;max-width:860px}
+h3{font-size:20px;margin:28px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+.metric{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px}
+.metric span{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.metric b{display:block;margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;color:var(--accent)}
+.callout{border:1px solid var(--line);border-left:3px solid var(--accent);background:rgba(17,26,51,.62);border-radius:12px;padding:18px 20px;margin:22px 0;color:var(--muted)}
+.callout b{color:var(--text)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+.flow .step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative}
+.flow .step:after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.flow .step:last-child:after{display:none}
+.flow .step span{color:var(--accent);font-family:ui-monospace,monospace;font-size:12px}
+.flow .step h4{margin:6px 0 4px;font-size:15px}.flow .step p{margin:0;color:var(--muted);font-size:13px}
+@media(max-width:900px){.flow{grid-template-columns:1fr 1fr}.flow .step:nth-child(2n):after{display:none}}
+table{width:100%;border-collapse:collapse;background:rgba(17,26,51,.45);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:14px}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em;background:rgba(24,37,68,.7)}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:#c7d2fe}
+td code{word-break:break-all}
+.gates{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:900px){.gates{grid-template-columns:1fr 1fr}}
+.gate{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.gate.pass{border-top:2px solid var(--ok)}.gate.fail{border-top:2px solid var(--bad)}.gate.unknown{border-top:2px solid var(--warn)}
+.gate-top{display:flex;justify-content:space-between;align-items:center}
+.gate-id{font-family:ui-monospace,monospace;color:var(--muted);font-size:12px}
+.gate h4{font-size:14px;margin:10px 0 6px}.gate p{color:var(--muted);font-size:13px;margin:0;min-height:42px}
+.gate-meta{margin-top:10px;color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.badge{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.badge.pass,.badge.allowed{background:rgba(52,211,153,.15);color:var(--ok);border:1px solid rgba(52,211,153,.4)}
+.badge.fail,.badge.blocked{background:rgba(251,113,133,.13);color:var(--bad);border:1px solid rgba(251,113,133,.4)}
+.badge.unknown{background:rgba(251,191,36,.12);color:var(--warn);border:1px solid rgba(251,191,36,.4)}
+.code{background:var(--code);border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;max-height:420px}
+.code code{display:block;white-space:pre;font-size:12.5px;line-height:1.6;color:#c7d2fe}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h4{margin:0 0 8px;font-size:15px}.card p{color:var(--muted);margin:0}
+.boundary{border:1px solid rgba(251,191,36,.38);background:rgba(251,191,36,.06);border-radius:14px;padding:20px}
+.boundary li{color:var(--muted);margin:7px 0}
+.boundary b{color:var(--warn)}
+.roadmap{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:900px){.roadmap{grid-template-columns:1fr 1fr}}
+.roadmap .card span{font-family:ui-monospace,monospace;color:var(--accent);font-size:12px}
+footer{padding:42px 0 70px;color:var(--muted);font-size:14px}
+.kv{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}
+.kv span{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
+.note{color:var(--muted);font-size:13px;margin-top:10px}
+</style></head><body><nav><div class="wrap"><b>LEVAL × AI FDE</b><a href="#position">定位</a><a href="#architecture">架构</a><a href="#gates">门禁</a><a href="#demo">演示</a><a href="#code">实现</a><a href="#boundary">边界</a><a href="#roadmap">路线</a></div></nav><header><div class="wrap"><div class="eyebrow">Lean-4-Agent-Eval × AI FDE · Spec v0.1 · Implementation Note</div><h1>把模糊需求变成<em>可复核合同</em>：<br>一套可运行的保证平面</h1><p class="lead">不是又一个 FDE agent，而是它的验收与保证平面：Ontology IR → Spec-DSL → Lean/Python/SQL bundle → 九道保真度门禁 → 冻结合同 → 分级回执 → 自迭代提案门禁。本页说明 Spec v0.1 在当前仓库中的实现方式、演示结果与诚实边界。</p><div class="pills"><span class="pill">S0–S3/S6 <b>已实现</b></span><span class="pill">G1–G9 <b>确定性门禁</b></span><span class="pill">合同 <b>T2 冻结</b></span><span class="pill">T3 <b>判定核心已证明</b></span><span class="pill">业务 T3 <b>未宣称</b></span></div><div class="grid" style="margin-top:30px"><div class="metric"><span>Ontology IR</span><b>f483fee1526d42…</b></div>
+<div class="metric"><span>FormalBundle</span><b>6ddf64a44cb0b4…</b></div>
+<div class="metric"><span>Contract</span><b>355ad71391b05f…</b></div>
+<div class="metric"><span>Fidelity</span><b>9/9 gates</b></div>
+<div class="metric"><span>Evidence tier</span><b>T2</b></div>
+<div class="metric"><span>Verdict</span><b>pass</b></div></div></div></header><section id="position"><div class="wrap"><h2>0. 定位：验证平面，而不是建造者</h2><p class="sub">Spec 的第一条核心主张：建造者与验证者必须独立。本实现不采信被测 agent 的自述；所有 LLM 产物一律是候选，只有确定性门禁能晋升。</p><div class="callout"><b>本页最重要的数字：</b>合同以 <code>evidence_tier = T2</code> 冻结。这表示两份独立实现（Python / SQL）在固定用例与 100 组随机输入上一致，Lean 模型编译并参与固定用例差分；它<strong>不表示</strong>业务规格已被 Lean 内核证明。业务 T3 需要手写 <code>Domain/Sales.lean</code> 并补守恒/零基数定理，是下一阶段交付。</div><div class="two"><div class="card"><h4>建造平面（可替换）</h4><p>Palantir AI FDE / Claude Code 类 agent / 自研 agent 提交本体、管道或 agent 变更提案。本项目不实现 agent 本身。</p></div><div class="card"><h4>保证平面（本项目）</h4><p>ProposalGate、IR 校验、DSL 编译、Fidelity Gate、冻结合同、Receipt v2、Verdict v2、差异分类与回归。</p></div></div></div></section><section id="architecture"><div class="wrap"><h2>1. 端到端架构</h2><p class="sub">Spec-time（慢、重、每版本一次）与 Run-time（快、轻、海量）分离；G9 未签署时合同不能冻结。</p><p class="note">实现位置：本仓库 <code>lean_eval/fde/</code>；对 Spec §6.2 的 <code>src/lean4_agent_eval/</code> 结构做等价映射，未重排远端 v0.3.0 仓库。S4/S5 为部分/未实现，详见第 6 节。</p><div class="flow"><div class="step"><span>S0</span><h4>Intake</h4><p>确认请求 + 数据画像</p></div><div class="step"><span>S1</span><h4>Ontology IR</h4><p>对象/函数/策略/provenance</p></div><div class="step"><span>S2</span><h4>Formalize</h4><p>DSL → Lean/Python/SQL</p></div><div class="step"><span>S3</span><h4>Fidelity Gate</h4><p>G1–G9；冻结门禁</p></div><div class="step"><span>S4</span><h4>Cases</h4><p>固定 + 随机差分用例</p></div><div class="step"><span>S5</span><h4>Run & Trace</h4><p>真实 agent 运行（M3）</p></div><div class="step"><span>S6</span><h4>Verify</h4><p>Receipt v2 / Verdict v2</p></div><div class="step"><span>S7</span><h4>Iterate</h4><p>内外环 + ProposalGate</p></div></div><table><thead><tr><th>阶段</th><th>实现</th><th>代码 / 输入</th><th>状态</th></tr></thead><tbody><tr><td><b>S0 Intake</b></td><td>已确认请求 + 数据画像（MVP 确定性入口）</td><td><code>examples/fde/sales/request.confirmed.json</code></td><td>已实现</td></tr>
+<tr><td><b>S1 Ontology IR</b></td><td>object / function / action / policy / requirements / provenance；数据画像回验</td><td><code>lean_eval/fde/ir.py</code></td><td>已实现</td></tr>
+<tr><td><b>S2 Formalize</b></td><td>Spec-DSL 解析 → 类型检查 → Lean / Python / SQL bundle + 哈希</td><td><code>lean_eval/fde/dsl.py · compiler.py</code></td><td>已实现（sales 子集）</td></tr>
+<tr><td><b>S3 Fidelity Gate</b></td><td>G1–G9；人工确认前 G9=UNKNOWN，阻断冻结</td><td><code>lean_eval/fde/fidelity.py</code></td><td>已实现（确定性门禁）</td></tr>
+<tr><td><b>S4 Case Synthesis</b></td><td>MVP 用 cases.json + 随机差分；类型驱动生成待 M4</td><td><code>examples/fde/sales/cases.json</code></td><td>部分实现</td></tr>
+<tr><td><b>S5 Run &amp; Trace</b></td><td>MVP 只校验生成物；真实 agent runner 属 M3</td><td><code>—</code></td><td>未实现</td></tr>
+<tr><td><b>S6 Layered Verify</b></td><td>Receipt v2 / Verdict v2 / Refines（Python + Lean）</td><td><code>lean_eval/fde/verdict.py · formal/Lean4AgentEval</code></td><td>已实现核心</td></tr>
+<tr><td><b>S7 Self-iterate</b></td><td>外环 ProposalGate + 合同强弱分类；内环优化器待 M6</td><td><code>lean_eval/fde/contract.py</code></td><td>部分实现</td></tr></tbody></table></div></section><section id="gates"><div class="wrap"><h2>2. 九道保真度门禁（真实运行结果）</h2><p class="sub">冻结条件：G1–G4、G8 必须 PASS；G5 存活率低于阈值；G6 无未决歧义；G7/G9 人工签署。UNKNOWN 不等同 PASS。</p><div class="gates"><div class="gate pass"><div class="gate-top"><span class="gate-id">G1</span><span class="badge pass">PASS</span></div><h4>编译 / 无 sorry / axiom 扫描</h4><p>Python/SQL import + Lean 编译</p><div class="gate-meta">tier T2</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G2</span><span class="badge pass">PASS</span></div><h4>Hazard Lint</h4><p>DSL/Lean 禁用模式扫描</p><div class="gate-meta">tier T1</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G3</span><span class="badge pass">PASS</span></div><h4>非空洞 / 模型满足规格</h4><p>合法输出全接受 + 错误输出至少被拒绝</p><div class="gate-meta">tier T2</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G4</span><span class="badge pass">PASS</span></div><h4>用户样例一致</h4><p>request.samples 对照</p><div class="gate-meta">tier T1</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G5</span><span class="badge pass">PASS</span></div><h4>规格变异 / 子句必要性</h4><p>错误输出变异体存活率=0.0；子句必要性=1.0</p><div class="gate-meta">tier T2</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G6</span><span class="badge pass">PASS</span></div><h4>多解读区分</h4><p>澄清决策与规格语义一致性</p><div class="gate-meta">tier T1</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G7</span><span class="badge pass">PASS</span></div><h4>回译</h4><p>MVP 由人工审查回译并签署（生产应使用独立 BackTranslator agent）</p><div class="gate-meta">tier T1</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G8</span><span class="badge pass">PASS</span></div><h4>三路差分</h4><p>固定用例 + 100 组随机输入（Lean 固定用例）</p><div class="gate-meta">tier T2</div></div><div class="gate pass"><div class="gate-top"><span class="gate-id">G9</span><span class="badge pass">PASS</span></div><h4>人工确认</h4><p>确认文件缺失或 digest 不匹配则不得冻结</p><div class="gate-meta">tier contract</div></div></div><p class="note">G6 使用 <code>ambiguities.json + clarifications.json</code>；G7 在 MVP 中由人工回译签署；G9 使用 <code>confirmation.json</code> 的 contract digest（演示用；生产需 SSO/审批系统）。</p></div></section><section id="demo"><div class="wrap"><h2>3. 演示：一份真实冻结合同</h2><p class="sub">sales_snapshot：本期/上期按 region 或 product 汇总，金额守恒、零基数不得伪造、CNY 2 位小数。</p><div class="grid"><div class="metric"><span>spec hash</span><b>c6a15f7a729102…</b></div><div class="metric"><span>IR hash</span><b>f483fee1526d42…</b></div><div class="metric"><span>bundle hash</span><b>6ddf64a44cb0b4…</b></div><div class="metric"><span>contract hash</span><b>355ad71391b05f…</b></div></div><h3>3.1 合同与回执</h3><div class="kv"><span>evidence_tier T2</span><span>intent_confirmed True</span><span>verdict pass</span><span>requirements 6</span><span>ensures conservation, units_consistent, zero_base</span></div><h3>3.2 放宽合同会被机器拦截</h3><table><thead><tr><th>提案</th><th>决策</th><th>分类</th><th>说明</th></tr></thead><tbody><tr><td>P-001 移除 zero_base（放宽）</td><td><span class="badge blocked">BLOCKED</span></td><td><code>weaken</code></td><td>自动门禁拒绝；只能走人工提案与单独批准</td></tr>
+<tr><td>P-002 新增金额非负（加强）</td><td><span class="badge allowed">ALLOWED</span></td><td><code>strengthen</code></td><td>允许进入人工审阅；需 reviewer 批准</td></tr></tbody></table><p class="note">diff: class=weaken；weaken / incomparable / unknown 不允许由自动循环产生或批准。</p></div></section><section id="code"><div class="wrap"><h2>4. 关键实现</h2><h3>4.1 Spec-DSL（人可读、可 diff、可类型检查）</h3><pre class="code"><code>module sales_snapshot v1
+unit currency CNY scale 2
+
+input rows : List&lt;Row{ period: Month, region: Region, product: Product, amount: Money }&gt;
+param cur : Month
+param prev : Month
+param dim : Dim
+
+requires cur_present : exists r in rows . r.period = cur
+requires prev_present : exists r in rows . r.period = prev
+
+def by(p : Month, k : Key) : Money =
+  sum(r.amount for r in rows where r.period = p and key(r, dim) = k)
+def delta(k : Key) : Money = by(cur, k) - by(prev, k)
+def growth(k : Key) : Option&lt;Rational&gt; =
+  if by(prev, k) = 0 then Undefined else Some(delta(k) / by(prev, k))
+
+ensures conservation :
+  sum(delta(k) for k in keys(rows, dim)) = total(cur) - total(prev)
+ensures zero_base :
+  forall k in keys(rows, dim) . by(prev, k) = 0 -&gt; growth(k) = Undefined
+ensures units_consistent : all outputs carry currency CNY, scale 2
+</code></pre><h3>4.2 自动生成的 Lean 可执行模型（无 sorry；#eval 差分用例）</h3><pre class="code"><code>-- Generated by fde-compiler.v0.1; spec_hash=c6a15f7a729102f4b8c213bc79cbf1e094f8bfe446b727af1006f40ba9cc4e79; do not edit
+
+import Init
+
+structure Row where
+  period : String
+  region : String
+  product : String
+  amount : Int
+
+def keyOf (r : Row) (dim : String) : String :=
+  if dim = &quot;region&quot; then r.region else r.product
+
+def sumBy (rows : List Row) (p : String) (k : String) (dim : String) : Int :=
+  (rows.filter (fun r =&gt; r.period = p &amp;&amp; keyOf r dim = k)).foldl (fun acc r =&gt; acc + r.amount) 0
+
+def total (rows : List Row) (p : String) : Int :=
+  (rows.filter (fun r =&gt; r.period = p)).foldl (fun acc r =&gt; acc + r.amount) 0
+
+def delta (rows : List Row) (cur prev : String) (dim : String) (k : String) : Int :=
+  sumBy rows cur k dim - sumBy rows prev k dim
+
+def rows0 : List Row := [
+  { period := &quot;2026-01&quot;, region := &quot;east&quot;, product := &quot;A&quot;, amount := 100000 },
+  { period := &quot;2026-01&quot;, region := &quot;east&quot;, product := &quot;B&quot;, amount := 50000 },
+  { period := &quot;2026-01&quot;, region := &quot;west&quot;, product := &quot;A&quot;, amount := 0 },
+  { period := &quot;2026-01&quot;, region := &quot;west&quot;, product := &quot;B&quot;, amount := 20000 },
+  { period := &quot;2026-01&quot;, region := &quot;north&quot;, product := &quot;A&quot;, amount := 0 },
+  { period := &quot;2026-02&quot;, region := &quot;east&quot;, product := &quot;A&quot;, amount := 120000 },
+  { period := &quot;2026-02&quot;, region := &quot;east&quot;, product := &quot;B&quot;, amount := 40000 },
+  { period := &quot;2026-02&quot;, region := &quot;west&quot;, product := &quot;A&quot;, amount := 10000 },
+  { period := &quot;2026-02&quot;, region := &quot;west&quot;, product := &quot;B&quot;, amount := 20000 },
+  { period := &quot;2026-02&quot;, region := &quot;north&quot;, product := &quot;A&quot;, amount := 5000 }
+]
+
+#eval [sumBy rows0 &quot;2026-02&quot; &quot;east&quot; &quot;region&quot;, delta rows0 &quot;2026-02&quot; &quot;2026-01&quot; &quot;region&quot; &quot;east&quot;, sumBy rows0 &quot;2026-02&quot; &quot;west&quot; &quot;region&quot;, delta rows0 &quot;2026-02&quot; &quot;2026-01&quot; &quot;region&quot; &quot;west&quot;, sumBy rows0 &quot;2026-02&quot; &quot;north&quot; &quot;region&quot;, delta rows0 &quot;2026-02&quot; &quot;2026-01&quot; &quot;region&quot; &quot;north&quot;, total rows0 &quot;2026-02&quot;, total rows0 &quot;2026-01&quot;]
+#eval [sumBy rows0 &quot;2026-02&quot; &quot;A&quot; &quot;product&quot;, delta rows0 &quot;2026-02&quot; &quot;2026-01&quot; &quot;product&quot; &quot;A&quot;, sumBy rows0 &quot;2026-02&quot; &quot;B&quot; &quot;product&quot;, delta rows0 &quot;2026-02&quot; &quot;2026-01&quot; &quot;product&quot; &quot;B&quot;, total rows0 &quot;2026-02&quot;, total rows0 &quot;2026-01&quot;]
+</code></pre><h3>4.3 判定核心的 Lean 定理（无 sorry）</h3><pre class="code"><code>def judge (h : String) (r : Req) : Option Receipt → Verdict
+theorem stale_receipt_blocks {h : String} {r : Req} {x : Receipt}
+theorem low_tier_pass_blocks {h : String} {r : Req} {x : Receipt}
+theorem pass_needs_tier {h : String} {r : Req} {x : Receipt}
+theorem fail_any_tier_dominates {h : String} {r : Req} {x : Receipt}</code></pre><h3>4.4 代码地图</h3><table><thead><tr><th>能力</th><th>文件</th><th>实现方式</th></tr></thead><tbody><tr><td><b>Ontology IR</b></td><td><a href="../lean_eval/fde/ir.py">lean_eval/fde/ir.py</a></td><td>object/link/action/policy + provenance + 数据画像回验 + IR diff</td></tr>
+<tr><td><b>Spec-DSL</b></td><td><a href="../lean_eval/fde/dsl.py">lean_eval/fde/dsl.py</a></td><td>module/unit/input/param/requires/def/ensures；禁用模式与类型检查</td></tr>
+<tr><td><b>编译器</b></td><td><a href="../lean_eval/fde/compiler.py">lean_eval/fde/compiler.py</a></td><td>生成 Lean 可执行模型 + Python/SQL 参考 + 头部哈希 + bundle manifest</td></tr>
+<tr><td><b>保真度门禁</b></td><td><a href="../lean_eval/fde/fidelity.py">lean_eval/fde/fidelity.py</a></td><td>G1–G9；四值裁决；结构化证据；blocked_gates</td></tr>
+<tr><td><b>合同 / 提案</b></td><td><a href="../lean_eval/fde/contract.py">lean_eval/fde/contract.py</a></td><td>冻结、ensures 强弱分类、ProposalGate</td></tr>
+<tr><td><b>Verdict v2</b></td><td><a href="../lean_eval/fde/verdict.py">lean_eval/fde/verdict.py</a></td><td>T0–T3、Receipt、judge、aggregate</td></tr>
+<tr><td><b>Lean 判定核心</b></td><td><a href="../formal/Lean4AgentEval/VerdictV2.lean">formal/Lean4AgentEval/VerdictV2.lean</a></td><td>judge 的 4 条定理；Refines 定义与定理</td></tr>
+<tr><td><b>CLI</b></td><td><a href="../scripts/leval.py">scripts/leval.py</a></td><td>ontology/formalize/fidelity/contract/proposal/verify/doctor</td></tr></tbody></table></div></section><section id="boundary"><div class="wrap"><h2>5. 诚实边界（与 Spec 对齐）</h2><div class="boundary"><ul><li>本轮最高运行时等级是 T2：Python/SQL 双实现 + Lean 编译检查器参与固定用例差分；没有业务定理证明，因此不宣称 T3 业务验证。</li><li>生成 Lean 文件是“可执行模型 + #eval 用例”，不含 model_satisfies_spec / spec_satisfiable 定理；Domain/Sales.lean 是后续 M4/M5 交付。</li><li>G6/G7/G9 需要人的输入：澄清决策、回译审查、合同确认。MVP 用 JSON 文件模拟；生产必须接 M1 状态机、SSO 与审批系统。</li><li>LLM 角色（OntologyArchitect / Formalizer / Skeptic / BackTranslator / Prover）在 MVP 中是确定性模板或人工流程，尚未接入 LLM。</li><li>S5 真实 agent 运行器、trace 采集、pptx 抽取属于 M3；本 MVP 只验证生成物与差分，不报告真实 agent 成功率。</li><li>Spec `5.4 的 Lean 草案在本仓库以 VerdictV2.lean 落地并编译通过；它证明的是判定核心性质，不是业务规格性质。</li></ul></div></div></section><section id="roadmap"><div class="wrap"><h2>6. 与 Spec 里程碑的对应</h2><div class="roadmap"><div class="card"><span>M3</span><h4>真实文件与运行器</h4><p>Runner / 沙箱 / trace 采集 / pptx 抽取 / Domain/Sales.lean；下一阶段</p></div><div class="card"><span>M4</span><h4>本体 + DSL + 自动形式化 v0</h4><p>本轮已交付 IR / DSL 子集 / 编译器 / Lint / G1–G4、G8 的 MVP；真实 M1 输入待接</p></div><div class="card"><span>M5</span><h4>完整保真度门禁</h4><p>G5–G7、G9、Skeptic/BackTranslator、Spec 控制集；本轮为确定性 MVP</p></div><div class="card"><span>M6–M7</span><h4>分层验证 / 自迭代 / 第二领域</h4><p>Receipt v2 已落地；内环优化器、校准 judge、第二领域待建</p></div></div><h3>复现</h3><pre class="code"><code>bash scripts/run_fde_spec_demo.sh
+# 产物：formalized/fde_sales_demo/
+# 说明页：docs/12-fde-spec-implementation.html</code></pre></div></section><footer><div class="wrap">Lean-4-Agent-Eval × AI FDE · Spec v0.1 实现说明 · 生成脚本 <code>scripts/build_fde_html.py</code> · 基线仓库 v0.3.0 / 本仓库 lean4agent<div class="pills" style="margin-top:14px"><span class="pill"><a href="../lean_eval/fde/ir.py">ontology IR</a></span><span class="pill"><a href="../lean_eval/fde/compiler.py">compiler</a></span><span class="pill"><a href="../lean_eval/fde/fidelity.py">fidelity gates</a></span><span class="pill"><a href="../formal/Lean4AgentEval/VerdictV2.lean">VerdictV2.lean</a></span></div></div></footer></body></html>
