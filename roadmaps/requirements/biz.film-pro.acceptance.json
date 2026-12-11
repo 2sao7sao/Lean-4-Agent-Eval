@@ -1,0 +1,59 @@
+{
+  "requirement_id": "biz.film-pro.acceptance.v0",
+  "title": "AI 专业影视 / 短剧（四风格 skill） / 风格验收测试矩阵",
+  "version": "0.1",
+  "owner": "影视业务",
+  "deliverable": "tests/acceptance.json",
+  "task": {
+    "task_id": "biz.film-pro.acceptance",
+    "tags": [
+      "biz.film-pro",
+      "T1",
+      "P2"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出验收矩阵 tests/acceptance.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "tests/acceptance.json"
+      },
+      "evidence": {
+        "artifact": "tests/acceptance.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "矩阵至少 10 条用例",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "tests/acceptance.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "cases"
+          ],
+          "properties": {
+            "cases": {
+              "type": "array",
+              "minItems": 10
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "tests/acceptance.json"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

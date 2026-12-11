@@ -1,0 +1,17 @@
+{
+  "reviewer": "demo-business-owner",
+  "decisions": [
+    {
+      "id": "AMB-zero-base",
+      "choice": "Undefined",
+      "rationale": "零基数不能伪造增长率"
+    },
+    {
+      "id": "AMB-missing-key",
+      "choice": "missing_as_zero",
+      "rationale": "本期/上期缺失 key 按 0 处理，与附录 A 一致"
+    }
+  ],
+  "backtranslation_approved": true,
+  "note": "演示用确认；生产环境需接入 M1 的状态机与 SSO 签署"
+}

@@ -1,0 +1,7 @@
+{
+  "proposal_id": "P-002",
+  "kind": "contract",
+  "base_contract": "formalized/fde_sales_demo/contract.frozen.json",
+  "candidate_spec": "examples/fde/sales/spec.strengthened.dsl",
+  "rationale": "新增金额非负约束（加强合同）"
+}

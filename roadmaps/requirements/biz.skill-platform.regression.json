@@ -1,0 +1,51 @@
+{
+  "requirement_id": "biz.skill-platform.regression.v0",
+  "title": "影视 Skill 路由与验收平台 / 回归判定与阈值",
+  "version": "0.1",
+  "owner": "平台/评测",
+  "deliverable": "out/regression.json",
+  "task": {
+    "task_id": "biz.skill-platform.regression",
+    "tags": [
+      "biz.skill-platform",
+      "T2",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "回归结果含 total/passed/failed",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "total",
+          "passed",
+          "failed"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "failed 必须为 0（P0 回归）",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "\"failed\"\\s*:\\s*0"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

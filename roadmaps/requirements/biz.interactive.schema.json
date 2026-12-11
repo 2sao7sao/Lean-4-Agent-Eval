@@ -1,0 +1,84 @@
+{
+  "requirement_id": "biz.interactive.schema.v0",
+  "title": "互动剧 / 互动叙事 / 互动剧结构 JSON schema",
+  "version": "0.1",
+  "owner": "互动剧业务",
+  "deliverable": "out/drama.json",
+  "task": {
+    "task_id": "biz.interactive.schema",
+    "tags": [
+      "biz.interactive",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/drama.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/drama.json"
+      },
+      "evidence": {
+        "artifact": "out/drama.json"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "结构含 schemaVersion/projectId/graph(nodes/edges)",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/drama.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "projectId",
+            "graph"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "type": "string"
+            },
+            "projectId": {
+              "type": "string"
+            },
+            "graph": {
+              "type": "object",
+              "required": [
+                "startNodeId",
+                "nodes",
+                "edges"
+              ]
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "out/drama.json"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "最终答案必须说明是互动剧结构",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_contains",
+        "pattern": "互动剧"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

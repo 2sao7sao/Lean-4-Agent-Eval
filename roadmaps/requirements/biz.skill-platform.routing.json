@@ -1,0 +1,51 @@
+{
+  "requirement_id": "biz.skill-platform.routing.v0",
+  "title": "影视 Skill 路由与验收平台 / 四风格路由回归",
+  "version": "0.1",
+  "owner": "平台/评测",
+  "deliverable": "final.answer 中的 skill 名",
+  "task": {
+    "task_id": "biz.skill-platform.routing",
+    "tags": [
+      "biz.skill-platform",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "每个 query 必须命中一个 movie-pro-* skill",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "movie-pro-(hongkong-classic|anime-aesthetic|dreamcore-vintage-style|ink-wash-animation-style)"
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "不得输出无法判断",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_not_contains",
+        "pattern": "无法判断"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [
+      "../../business/first_spec/good.jsonl"
+    ],
+    "bad_traces": [
+      "../../business/first_spec/bad.jsonl"
+    ]
+  }
+}

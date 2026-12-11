@@ -1,0 +1,61 @@
+{
+  "requirement_id": "biz.skill-platform.delivery.v0",
+  "title": "影视 Skill 路由与验收平台 / 交付包完整性",
+  "version": "0.1",
+  "owner": "平台/评测",
+  "deliverable": "out/package.zip",
+  "task": {
+    "task_id": "biz.skill-platform.delivery",
+    "tags": [
+      "biz.skill-platform",
+      "T1",
+      "P2"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "必须产出 out/package.zip",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/package.zip"
+      },
+      "evidence": {
+        "artifact": "out/package.zip"
+      }
+    },
+    {
+      "id": "C2",
+      "text": "交付包大小合理（>1KB）",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_size_between",
+        "path": "out/package.zip",
+        "min_bytes": 1024
+      },
+      "evidence": {
+        "artifact": "out/package.zip"
+      }
+    },
+    {
+      "id": "C3",
+      "text": "最终答案说明交付内容",
+      "kind": "answer",
+      "severity": "warning",
+      "check": {
+        "type": "final_answer_contains",
+        "pattern": "交付"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

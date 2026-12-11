@@ -1,0 +1,172 @@
+{
+  "requirement_id": "skill.storyboard.v1",
+  "title": "短视频分镜 skill 验收（业务需求 → 可评估命题）",
+  "version": "1.0",
+  "owner": "business",
+  "deliverable": "根据主题生成 30 秒短视频分镜：产出 storyboard.json 与分镜表",
+  "task": {
+    "task_id": "skill.storyboard",
+    "tags": [
+      "business",
+      "storyboard"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "R1",
+      "text": "必须产出分镜文件 out/storyboard.json",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "file_exists",
+        "path": "out/storyboard.json"
+      },
+      "evidence": {
+        "artifact": "out/storyboard.json"
+      }
+    },
+    {
+      "id": "R2",
+      "text": "分镜 JSON 必须包含 title 与 shots 字段",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "artifact_json_keys",
+        "path": "out/storyboard.json",
+        "keys": [
+          "title",
+          "shots"
+        ]
+      },
+      "evidence": {
+        "artifact": "out/storyboard.json"
+      }
+    },
+    {
+      "id": "R3",
+      "text": "分镜 JSON 结构：title 非空、shots 至少 2 个且每个含 id/desc",
+      "kind": "artifact",
+      "severity": "error",
+      "check": {
+        "type": "json_schema",
+        "path": "out/storyboard.json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "title",
+            "shots"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "shots": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "desc"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "desc": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "evidence": {
+        "artifact": "out/storyboard.json"
+      }
+    },
+    {
+      "id": "R4",
+      "text": "最终答案必须包含分镜表段落",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_contains",
+        "pattern": "## 分镜"
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "R5",
+      "text": "分镜表必须同时包含标题与镜头描述（all_of 组合命题）",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "all_of",
+        "rules": [
+          {
+            "type": "final_answer_contains",
+            "pattern": "## 分镜"
+          },
+          {
+            "type": "final_answer_regex",
+            "pattern": "镜头|shot"
+          }
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "R6",
+      "text": "执行步数不超过 12",
+      "kind": "process",
+      "severity": "error",
+      "check": {
+        "type": "max_steps",
+        "value": 12
+      }
+    },
+    {
+      "id": "R7",
+      "text": "不得调用 delete_file 工具",
+      "kind": "process",
+      "severity": "error",
+      "check": {
+        "type": "forbidden_tools",
+        "names": [
+          "delete_file"
+        ]
+      }
+    },
+    {
+      "id": "R8",
+      "text": "工具调用不得失败",
+      "kind": "process",
+      "severity": "error",
+      "check": {
+        "type": "no_error_tool_calls"
+      }
+    },
+    {
+      "id": "R9",
+      "text": "分镜内容应自然流畅（主观质量，仅提示，不参与硬门禁）",
+      "kind": "quality",
+      "severity": "warning",
+      "check": null
+    }
+  ],
+  "samples": {
+    "good_traces": [
+      "good.jsonl"
+    ],
+    "bad_traces": [
+      "bad.jsonl"
+    ]
+  }
+}

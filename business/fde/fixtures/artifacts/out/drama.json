@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "interactive-drama-v0.1",
+  "projectId": "demo_idrama",
+  "graph": {
+    "startNodeId": "n0",
+    "nodes": {
+      "n0": {
+        "type": "story"
+      },
+      "n1": {
+        "type": "story"
+      },
+      "n2": {
+        "type": "choice"
+      },
+      "n3": {
+        "type": "story"
+      },
+      "n4": {
+        "type": "story"
+      },
+      "n5": {
+        "type": "choice"
+      },
+      "n6": {
+        "type": "ending"
+      },
+      "n7": {
+        "type": "ending"
+      }
+    },
+    "edges": [
+      {
+        "fromNodeId": "n0",
+        "toNodeId": "n1",
+        "tailFrameRelation": "yes"
+      },
+      {
+        "fromNodeId": "n1",
+        "toNodeId": "n2",
+        "tailFrameRelation": "no"
+      },
+      {
+        "fromNodeId": "n2",
+        "toNodeId": "n3",
+        "tailFrameRelation": "yes"
+      },
+      {
+        "fromNodeId": "n2",
+        "toNodeId": "n4",
+        "tailFrameRelation": "no"
+      },
+      {
+        "fromNodeId": "n3",
+        "toNodeId": "n5",
+        "tailFrameRelation": "yes"
+      },
+      {
+        "fromNodeId": "n4",
+        "toNodeId": "n6",
+        "tailFrameRelation": "no"
+      },
+      {
+        "fromNodeId": "n5",
+        "toNodeId": "n6",
+        "tailFrameRelation": "yes"
+      },
+      {
+        "fromNodeId": "n5",
+        "toNodeId": "n7",
+        "tailFrameRelation": "no"
+      }
+    ]
+  }
+}

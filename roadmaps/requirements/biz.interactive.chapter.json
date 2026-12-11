@@ -1,0 +1,50 @@
+{
+  "requirement_id": "biz.interactive.chapter.v0",
+  "title": "互动剧 / 互动叙事 / 章节覆盖与路径完整性",
+  "version": "0.1",
+  "owner": "互动剧业务",
+  "deliverable": "out/chapter_report.json",
+  "task": {
+    "task_id": "biz.interactive.chapter",
+    "tags": [
+      "biz.interactive",
+      "T2",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "章节报告是合法 JSON 且含 chaptersOnPath/missingChapters",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "chaptersOnPath",
+          "missingChapters"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "missingChapters 必须为空",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "\"missingChapters\"\\s*:\\s*\\[\\s*\\]"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

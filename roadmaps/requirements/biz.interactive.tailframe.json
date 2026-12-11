@@ -1,0 +1,64 @@
+{
+  "requirement_id": "biz.interactive.tailframe.v0",
+  "title": "互动剧 / 互动叙事 / 尾帧衔接判定（边级 yes/no）",
+  "version": "0.1",
+  "owner": "互动剧业务",
+  "deliverable": "out/tailframe.json / final.answer",
+  "task": {
+    "task_id": "biz.interactive.tailframe",
+    "tags": [
+      "biz.interactive",
+      "T1",
+      "P0"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "判定结果是合法 JSON 且含 edgeId/decision/score",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "edgeId",
+          "decision",
+          "score"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "不得输出 unknown",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_not_regex",
+        "pattern": "unknown"
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C3",
+      "text": "decision ∈ {yes,no}",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "\"decision\"\\s*:\\s*\"(yes|no)\""
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

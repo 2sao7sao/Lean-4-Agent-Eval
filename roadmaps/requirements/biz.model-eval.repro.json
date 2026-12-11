@@ -1,0 +1,51 @@
+{
+  "requirement_id": "biz.model-eval.repro.v0",
+  "title": "模型 / 供应商评测与内容质量 / 评测可复现性",
+  "version": "0.1",
+  "owner": "评测/采购",
+  "deliverable": "out/repro.json",
+  "task": {
+    "task_id": "biz.model-eval.repro",
+    "tags": [
+      "biz.model-eval",
+      "T2",
+      "P1"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "C1",
+      "text": "复现信息含 seed/toolchain/datasetVersion",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_valid_json",
+        "required_keys": [
+          "seed",
+          "toolchain",
+          "datasetVersion"
+        ]
+      },
+      "evidence": {
+        "answer": true
+      }
+    },
+    {
+      "id": "C2",
+      "text": "seed 必须是数字",
+      "kind": "answer",
+      "severity": "error",
+      "check": {
+        "type": "final_answer_regex",
+        "pattern": "\"seed\"\\s*:\\s*\\d+"
+      },
+      "evidence": {
+        "answer": true
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [],
+    "bad_traces": []
+  }
+}

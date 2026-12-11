@@ -1,11 +1,16 @@
-.venv/
-.tools/
-.artifacts/
-.lake/
 __pycache__/
-*.py[cod]
-*.egg-info/
+*.pyc
+.venv/
+reports/
+leanenv/.lake/
+leanenv/install.log
 .DS_Store
+formalized/
+
+# Lean build artifacts
+*.olean
+*.ilean
+
+# local secrets
+apikey.md
 .env
-.env.*
-!.env.example

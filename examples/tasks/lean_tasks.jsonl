@@ -1,0 +1,5 @@
+{"task_id": "demo_add_comm", "nl": "证明自然数加法交换律：a + b = b + a", "tags": ["easy", "nat"], "lean": {"theorem_name": "demo_add_comm", "statement": "theorem demo_add_comm (a b : Nat) : a + b = b + a"}}
+{"task_id": "demo_zero_add", "nl": "证明 n + 0 = n", "tags": ["easy", "nat"], "lean": {"theorem_name": "demo_zero_add", "statement": "theorem demo_zero_add (n : Nat) : n + 0 = n"}}
+{"task_id": "demo_mp", "nl": "证明假言推理：p 与 p → q 推出 q", "tags": ["logic"], "lean": {"theorem_name": "demo_mp", "statement": "theorem demo_mp (p q : Prop) (hp : p) (h : p → q) : q"}}
+{"task_id": "demo_le_trans", "nl": "证明自然数 ≤ 的传递性", "tags": ["omega", "nat"], "lean": {"theorem_name": "demo_le_trans", "statement": "theorem demo_le_trans (a b c : Nat) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c"}}
+{"task_id": "demo_length_append", "nl": "证明列表长度与 append 的关系", "tags": ["list", "medium"], "lean": {"theorem_name": "demo_length_append", "statement": "theorem demo_length_append (xs ys : List Nat) : (xs ++ ys).length = xs.length + ys.length"}}

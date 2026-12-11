@@ -1,0 +1,11 @@
+{
+  "task_id": "task.sales.snapshot",
+  "cur": "2026-02",
+  "prev": "2026-01",
+  "dim": "region",
+  "keys": [
+    "east",
+    "west",
+    "north"
+  ]
+}

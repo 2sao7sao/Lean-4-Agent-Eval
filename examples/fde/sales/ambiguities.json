@@ -1,0 +1,34 @@
+{
+  "ambiguities": [
+    {
+      "id": "AMB-zero-base",
+      "question": "上期为 0 的地区，增长率显示为空/Undefined 还是 0%/100%？",
+      "readings": [
+        "Undefined",
+        "zero"
+      ],
+      "distinguishing_case": {
+        "dim": "region",
+        "cur": "2026-02",
+        "prev": "2026-01",
+        "key": "north"
+      },
+      "impact": "决定 zero_base ensure 的语义"
+    },
+    {
+      "id": "AMB-missing-key",
+      "question": "维度中不存在的 key（本期新增/上期缺失）是按 0 处理还是拒绝？",
+      "readings": [
+        "missing_as_zero",
+        "reject"
+      ],
+      "distinguishing_case": {
+        "dim": "region",
+        "cur": "2026-02",
+        "prev": "2026-01",
+        "key": "south"
+      },
+      "impact": "决定 delta/growth 的缺失键语义"
+    }
+  ]
+}

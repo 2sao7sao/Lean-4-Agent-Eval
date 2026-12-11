@@ -1,0 +1,393 @@
+{
+  "ontology_id": "fde.interactive-graph.v1",
+  "version": "1.0",
+  "status": "draft",
+  "meta": {
+    "business": "biz.interactive",
+    "owner": "FDE / 互动剧",
+    "created": "2026-12-11",
+    "source": [
+      "剧本1/节点拓扑分析报告.md：184 节点 / 225 边 / 45 章 / 4 结局 / DAG",
+      "策略验收/evidence.md：3 条 unknown 边与尾帧标注统计",
+      "roadmaps/biz.interactive.md：业务形式化路线"
+    ]
+  },
+  "intent": {
+    "goal": "互动剧每次结构 revision 在进入视频生产前，必须通过结构验收：图合法、结局可达、边关系闭合，并留下可核验 trace。",
+    "non_goals": [
+      "不验证视频画面质量",
+      "不验证台词文学性",
+      "不替代人工终审"
+    ],
+    "stakeholders": [
+      {
+        "role": "互动剧内容负责人",
+        "concern": "结构与结局符合剧情设计"
+      },
+      {
+        "role": "视频生产",
+        "concern": "拿到的结构可装配、无未知依赖"
+      },
+      {
+        "role": "评估/FDE",
+        "concern": "失败可归因、可复现"
+      }
+    ],
+    "constraints": [
+      "单次评估 5 分钟内",
+      "结构 JSON 为唯一事实源",
+      "unknown 不是合法结论"
+    ],
+    "success_metrics": [
+      "结构 schema 通过率 100%",
+      "bad trace 拒绝率 100%",
+      "图不变量证明覆盖 6 条"
+    ]
+  },
+  "reality": {
+    "artifacts": [
+      {
+        "id": "drama-json",
+        "name": "互动剧结构 JSON",
+        "path": "out/drama.json",
+        "schema": "interactive-drama-v0.1",
+        "producer": "结构生成 agent",
+        "consumer": "图检查器 / 视频装配"
+      }
+    ],
+    "trace_contract": {
+      "required_fields": [
+        "trace_id",
+        "task_id",
+        "final.answer"
+      ],
+      "evidence": [
+        "final.artifacts"
+      ],
+      "note": "答案必须报告 graph_invariants=pass|fail 与 unknown_edges 计数"
+    }
+  },
+  "requirements": [
+    {
+      "id": "RU1",
+      "statement": "结构 JSON 必须产出在 out/drama.json",
+      "kind": "artifact",
+      "tier": "T1",
+      "severity": "error",
+      "confidence": 0.98,
+      "source": {
+        "quote": "结构 JSON 是后续图检查/视频装配的唯一事实源",
+        "ref": "互动剧制作链路"
+      },
+      "acceptance": {
+        "check": {
+          "type": "file_exists",
+          "path": "out/drama.json"
+        },
+        "evidence": {
+          "artifact": "out/drama.json"
+        }
+      }
+    },
+    {
+      "id": "RU2",
+      "statement": "结构 JSON 必须包含 schemaVersion/projectId/graph",
+      "kind": "artifact",
+      "tier": "T1",
+      "severity": "error",
+      "confidence": 0.9,
+      "source": {
+        "quote": "结构 JSON 是唯一事实源，必须可解析",
+        "ref": "策略验收 evidence.md"
+      },
+      "acceptance": {
+        "check": {
+          "type": "json_schema",
+          "path": "out/drama.json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "projectId",
+              "graph"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "graph": {
+                "type": "object",
+                "required": [
+                  "startNodeId",
+                  "nodes",
+                  "edges"
+                ]
+              }
+            }
+          }
+        },
+        "evidence": {
+          "artifact": "out/drama.json"
+        }
+      }
+    },
+    {
+      "id": "RU3",
+      "statement": "最终答案必须报告图不变量检查通过（graph_invariants=pass）",
+      "kind": "answer",
+      "tier": "T1",
+      "severity": "error",
+      "confidence": 0.85,
+      "source": {
+        "quote": "结构生成后必须自检，并把自检结论写入交付答案",
+        "ref": "FDE 对话"
+      },
+      "acceptance": {
+        "check": {
+          "type": "final_answer_regex",
+          "pattern": "graph_invariants=pass"
+        },
+        "evidence": {
+          "answer": true
+        }
+      }
+    },
+    {
+      "id": "RU4",
+      "statement": "答案必须报告 unknown_edges=0（unknown 不是合法结论）",
+      "kind": "answer",
+      "tier": "T1",
+      "severity": "error",
+      "confidence": 0.9,
+      "source": {
+        "quote": "现有 3 条 unknown 是已知缺口；目标版本必须清零",
+        "ref": "策略验收 evidence.md"
+      },
+      "acceptance": {
+        "check": {
+          "type": "final_answer_regex",
+          "pattern": "unknown_edges=0"
+        },
+        "evidence": {
+          "answer": true
+        }
+      }
+    },
+    {
+      "id": "RU5",
+      "statement": "对任意结构 revision，所有节点/结局从起点可达、无环、选择点二元、story/ending 出度合法",
+      "kind": "proof",
+      "tier": "T3",
+      "severity": "error",
+      "confidence": 0.8,
+      "source": {
+        "quote": "184 节点/225 边、1,099,579,015,296 条路径，无法穷举",
+        "ref": "节点拓扑分析报告"
+      },
+      "acceptance": {
+        "formal_target": "FT1"
+      }
+    }
+  ],
+  "formal_targets": [
+    {
+      "id": "FT1",
+      "template": "graph_invariants",
+      "requirement_ids": [
+        "RU5"
+      ],
+      "lean_file": "InteractiveDramaDemo.lean",
+      "data": {
+        "namespace": "InteractiveDramaDemo",
+        "start": 0,
+        "all_nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "endings": [
+          6,
+          7
+        ],
+        "choice_nodes": [
+          2,
+          5
+        ],
+        "story_nodes": [
+          0,
+          1,
+          3,
+          4
+        ],
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            3,
+            5
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            5,
+            6
+          ],
+          [
+            5,
+            7
+          ]
+        ],
+        "relations": [
+          [
+            0,
+            1,
+            "yes"
+          ],
+          [
+            1,
+            2,
+            "no"
+          ],
+          [
+            2,
+            3,
+            "yes"
+          ],
+          [
+            2,
+            4,
+            "no"
+          ],
+          [
+            3,
+            5,
+            "yes"
+          ],
+          [
+            4,
+            6,
+            "no"
+          ],
+          [
+            5,
+            6,
+            "yes"
+          ],
+          [
+            5,
+            7,
+            "no"
+          ]
+        ]
+      },
+      "theorems": [
+        {
+          "name": "start_reaches_all",
+          "statement": "∀ n, n ∈ allNodes → Path start n",
+          "description": "所有节点从起点可达"
+        },
+        {
+          "name": "endings_reachable",
+          "statement": "∀ e, e ∈ endings → Path start e",
+          "description": "所有结局可达"
+        },
+        {
+          "name": "acyclic",
+          "statement": "∀ n, ¬ PathPos n n",
+          "description": "无正长度回路"
+        },
+        {
+          "name": "choice_binary",
+          "statement": "∀ n, n ∈ choiceNodes → outDegree n = 2",
+          "description": "选择点出度二元"
+        },
+        {
+          "name": "story_single",
+          "statement": "∀ n, n ∈ storyNodes → outDegree n = 1",
+          "description": "story 出度 1"
+        },
+        {
+          "name": "ending_terminal",
+          "statement": "∀ n, n ∈ endings → outDegree n = 0",
+          "description": "ending 终止"
+        },
+        {
+          "name": "relations_closed",
+          "statement": "∀ r, r ∈ edgeRelations → r.relation = \"yes\" ∨ r.relation = \"no\"",
+          "description": "边 relation 值域闭合"
+        }
+      ],
+      "trust": {
+        "statement_review": "pending",
+        "proof_status": "sorry",
+        "axioms": []
+      }
+    }
+  ],
+  "evidence_model": {
+    "samples": {
+      "good_traces": [
+        "fixtures/good.jsonl"
+      ],
+      "bad_traces": [
+        "fixtures/bad.jsonl"
+      ]
+    },
+    "artifacts_root": "fixtures/artifacts"
+  },
+  "evolution": {
+    "unknowns": [
+      {
+        "id": "U1",
+        "question": "revision 401 的 3 条 unknown 边在目标版本是补齐还是显式豁免？",
+        "owner": "互动剧内容",
+        "blocking": true
+      },
+      {
+        "id": "U2",
+        "question": "图不变量证明的验收人是谁？",
+        "owner": "FDE / 形式化",
+        "blocking": false
+      }
+    ],
+    "decisions": [
+      {
+        "id": "D1",
+        "decision": "unknown 不作为合法输出，必须在结构 revision 前清零",
+        "rationale": "unknown 无法驱动视频装配",
+        "date": "2026-12-11"
+      }
+    ],
+    "change_log": [
+      {
+        "version": "1.0",
+        "date": "2026-12-11",
+        "change": "首版：T1 结构/答案门禁 + T3 图不变量证明义务"
+      }
+    ]
+  }
+}

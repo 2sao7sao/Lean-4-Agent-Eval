@@ -1,37 +1,17 @@
-# Source-checkout package metadata.
-# Note: contracts.py and dataset_bundle.py resolve repository schemas/ and source
-# fingerprints relative to the checkout root; use `pip install -e .` or
-# `pip install -r requirements-dev.txt` inside a repository checkout.
-
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lean4-agent-eval"
-version = "0.3.0"
-description = "Turn ambiguous agent requests into checkable evaluation contracts, independently verified datasets, and Lean-checked verdict aggregation."
+name = "lean-eval"
+version = "0.1.0"
+description = "Trace-driven Lean-like automated evaluation harness"
 readme = "README.md"
-requires-python = ">=3.11"
-license = "MIT"
-authors = [{ name = "2sao7sao" }]
-dependencies = [
-  "jsonschema==4.26.0",
-]
-
-[project.urls]
-Homepage = "https://github.com/2sao7sao/Lean-4-Agent-Eval"
-Repository = "https://github.com/2sao7sao/Lean-4-Agent-Eval"
-Issues = "https://github.com/2sao7sao/Lean-4-Agent-Eval/issues"
-Changelog = "https://github.com/2sao7sao/Lean-4-Agent-Eval/blob/main/CHANGELOG.md"
+requires-python = ">=3.10"
+dependencies = []
 
 [project.scripts]
-lean4-intake = "lean4_agent_eval.cli:main"
-lean4-evalset = "lean4_agent_eval.dataset_cli:main"
-
-[tool.setuptools]
-package-dir = { "" = "src" }
+lean-eval = "lean_eval.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
-include = ["lean4_agent_eval*"]
+include = ["lean_eval*"]

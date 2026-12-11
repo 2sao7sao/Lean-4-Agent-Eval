@@ -1,0 +1,1 @@
+{"trace_id": "iter2-1", "task_id": "fde.interactive-graph.v1", "final": {"answer": "graph_invariants=pass unknown_edges=0", "artifacts": ["out/drama.json"]}}

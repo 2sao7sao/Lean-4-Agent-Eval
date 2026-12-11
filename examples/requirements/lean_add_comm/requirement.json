@@ -1,0 +1,72 @@
+{
+  "requirement_id": "math.add_comm.v1",
+  "title": "自然数加法交换律证明（Lean 形式化验证任务）",
+  "version": "1.0",
+  "owner": "math",
+  "deliverable": "提交 Lean 4 证明：定理 demo_add_comm (a b : Nat) : a + b = b + a",
+  "task": {
+    "task_id": "demo_add_comm",
+    "tags": [
+      "math",
+      "lean"
+    ]
+  },
+  "lean_contract": {
+    "theorem_name": "demo_add_comm",
+    "statement": "theorem demo_add_comm (a b : Nat) : a + b = b + a",
+    "imports": [
+      "Init"
+    ],
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "clauses": [
+    {
+      "id": "P1",
+      "text": "候选证明的定理声明必须与命题一致（不允许改题/弱化）",
+      "kind": "proof",
+      "severity": "error",
+      "check": {
+        "type": "statement_equals"
+      }
+    },
+    {
+      "id": "P2",
+      "text": "不得使用 sorry/admit 占位符",
+      "kind": "proof",
+      "severity": "error",
+      "check": {
+        "type": "no_sorry"
+      }
+    },
+    {
+      "id": "P3",
+      "text": "公理依赖必须在白名单内（不得新增 axiom）",
+      "kind": "proof",
+      "severity": "error",
+      "check": {
+        "type": "axioms_subset"
+      }
+    },
+    {
+      "id": "P4",
+      "text": "证明必须能通过 Lean 内核编译",
+      "kind": "proof",
+      "severity": "error",
+      "check": {
+        "type": "lean_compiles"
+      }
+    }
+  ],
+  "samples": {
+    "good_traces": [
+      "good.jsonl"
+    ],
+    "bad_traces": [
+      "bad.jsonl"
+    ]
+  }
+}
