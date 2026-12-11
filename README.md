@@ -130,6 +130,26 @@ python3 -m lean_eval roadmap --portfolio business/portfolio.json --check
 
 首张真实业务证书：Skill 路由需求 → VALID（2 条款，变异 2/2）→ 批量评估 pass@1 100%，bad trace 被 C1/C2 拒绝。产物：`formalized/routing/spec_certificate.json`、`reports/formalized-routing/dashboard.html`。
 
+### 2.7 AI FDE × Lean：需求本体 → 自动 Lean → 闭环（v2）
+
+把 "业务对话" 先变成可执行 **FDE Ontology**（意图/现实/验收合同/形式化目标/演化），再自动编译成 requirement + Lean 证明义务，并跑评估闭环：
+
+```bash
+python3 -m lean_eval fde validate  --ontology business/fde/interactive_graph.ontology.json
+python3 -m lean_eval fde analyze   --ontology business/fde/interactive_graph.ontology.json
+python3 -m lean_eval fde compile   --ontology business/fde/interactive_graph.ontology.json --out formalized/fde/interactive/ontology
+python3 -m lean_eval fde leanify   --ontology business/fde/interactive_graph.ontology.json --out formalized/fde/interactive/lean --check
+python3 -m lean_eval fde loop      --ontology business/fde/interactive_graph.ontology.json --out formalized/fde/interactive/loop --candidates business/fde/candidates
+bash scripts/run_fde_demo.sh       # 一键演示全链路
+```
+
+已跑通（互动剧图不变量）：
+- ontology：5 条款（4 T1 + 1 T3）、7 条定理、就绪度 92.7%、1 个 blocking unknown；
+- 自动 Lean：生成 7 条定理陈述（含 §sorry§）+ 已证辅助引理，Lean 编译通过；
+- 闭环：spec VALID（root `0f6ef446…`，变异 kill 1.0）→ iter1 失败（RU1–RU4）→ iter2 通过 → 收敛；诊断归因到 agent/ontology/formal 三层。
+
+**边界**：v1 自动生成的是"可编译的定理陈述"，不是已证明定理；候选迭代用脚本化目录约定，P1 再接 LLM FDE 抽取与证明搜索。完整方案见 `docs/11-ai-fde-lean-agent.md`。
+
 ---
 
 ## 3. 它如何判定（与 Lean 一一对应）
@@ -290,7 +310,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 84 个用例）。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 92 个用例）。
 
 ---
 
@@ -318,6 +338,7 @@ python -m unittest discover -s tests -t . -v
 - [docs/08-formalization-pipeline.md](docs/08-formalization-pipeline.md)：常规任务如何转化为类 Lean 评估（四层模型、命题 DSL、Lean 转化模板、formalize 流水线、三个案例、治理与反模式）
 - [docs/09-formalize-review.md](docs/09-formalize-review.md)：formalize 流水线对抗性评审（P0/P1 问题与整改记录）
 - [docs/10-business-lean-roadmap.md](docs/10-business-lean-roadmap.md)：把公司业务拆成 4 条线 / 25 个任务，并给出 T1→T2→T3 Lean 路线
+- [docs/11-ai-fde-lean-agent.md](docs/11-ai-fde-lean-agent.md)：AI FDE × Lean 的端到端方案（验收本体、自动 Lean、自迭代闭环、信任边界）
 - [roadmaps/00-portfolio.md](roadmaps/00-portfolio.md)：生成出的业务路线图总览（任务矩阵 / Lean 项目 / 阶段计划）
 
 ---

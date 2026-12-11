@@ -2,7 +2,7 @@
 
 > 交付物：业务组合 `business/portfolio.json` + 路线图生成器 `lean_eval roadmap` + 生成结果 `roadmaps/` + 两份 Lean 证明骨架。
 > 本文回答两个问题：**公司业务如何拆成可评估任务**，以及**哪些部分值得/能够走 Lean 形式化**。
-> 配套：方法论见 [docs/08](08-formalization-pipeline.md)；评估器见 [docs/04](04-eval-blueprint.md)；环境见 [docs/06](06-lean-environment.md)。
+> 配套：方法论见 [docs/08](08-formalization-pipeline.md)；评估器见 [docs/04](04-eval-blueprint.md)；环境见 [docs/06](06-lean-environment.md)；AI FDE 闭环见 [docs/11](11-ai-fde-lean-agent.md)。
 
 ---
 

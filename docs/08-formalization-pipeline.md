@@ -3,7 +3,7 @@
 > 本文回答项目最核心的问题：**一个常规业务任务，如何转化为可自动评估的 Lean 式任务？**
 > 本文配套的可运行实现在 `lean_eval/requirements.py`、`rules.py`、`mutate.py`、`formalize.py`，案例在 `examples/requirements/`，命令见 `README`。
 >
-> 业务拆解与 Lean 路线（公司 4 条业务线）见 [docs/10-business-lean-roadmap.md](10-business-lean-roadmap.md)。
+> 业务拆解与 Lean 路线（公司 4 条业务线）见 [docs/10-business-lean-roadmap.md](10-business-lean-roadmap.md)；AI FDE 端到端闭环见 [docs/11-ai-fde-lean-agent.md](11-ai-fde-lean-agent.md)。
 >
 > 一句话答案：**不要把"Lean 化"理解成"让业务方写 Lean 证明"。Lean 化的本质是三条性质——可判定、可证伪、可复现。**
 > 把需求拆成可判定命题，绑定确定性检查器，用反例验证检查器确实能拒绝坏结果；只有需要数学保证的那部分，才用 Lean 内核去证。

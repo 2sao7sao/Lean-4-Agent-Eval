@@ -24,8 +24,13 @@ from typing import Any
 from . import __version__
 from .business import analyze_portfolio, load_portfolio, validate_portfolio, write_roadmaps
 from .config import PROFILES, load_config
+from .fde_loop import run_loop as run_fde_loop
 from .formalize import formalize as run_formalize
 from .lean_runner import doctor as lean_doctor
+from .leanify import generate_lean
+from .ontology import (analyze_ontology, compile_ontology, diagnose_certificate,
+                       generate_questions, load_ontology, render_diagnosis,
+                       validate_ontology)
 from .requirements import load_requirement as load_requirement_file
 from .models import Check, TaskEval
 from .report import build_report, console_summary, write_reports
@@ -90,6 +95,36 @@ def build_parser() -> Any:
     formalize.add_argument("--json", action="store_true", help="输出 spec 证书 JSON")
     formalize.add_argument("--quiet", action="store_true", help="保留参数（formalize 总是打印结论摘要）")
     _add_config_args(formalize)
+
+    fde = sub.add_parser("fde", help="AI FDE：验收本体 → requirement → auto-Lean → 闭环诊断")
+    fde_sub = fde.add_subparsers(dest="fde_action", required=True)
+    fde_validate = fde_sub.add_parser("validate", help="校验 FDE ontology")
+    fde_validate.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_analyze = fde_sub.add_parser("analyze", help="分析 ontology 覆盖率/就绪度/下一步")
+    fde_analyze.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_analyze.add_argument("--json", action="store_true")
+    fde_questions = fde_sub.add_parser("questions", help="生成澄清问题")
+    fde_questions.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_questions.add_argument("--json", action="store_true")
+    fde_compile = fde_sub.add_parser("compile", help="ontology → 自包含 requirement 包")
+    fde_compile.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_compile.add_argument("--out", default=None)
+    fde_leanify = fde_sub.add_parser("leanify", help="ontology → Lean 定理陈述骨架（含 sorry）")
+    fde_leanify.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_leanify.add_argument("--out", default=None)
+    fde_leanify.add_argument("--check", action="store_true", help="调用 Lean 编译骨架（允许 sorry warning）")
+    _add_config_args(fde_leanify)
+    fde_loop = fde_sub.add_parser("loop", help="端到端闭环：编译 → formalize → 候选迭代 → 诊断")
+    fde_loop.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_loop.add_argument("--out", default=None)
+    fde_loop.add_argument("--candidates", default="business/fde/candidates")
+    fde_loop.add_argument("--no-validate", action="store_true")
+    fde_loop.add_argument("--no-mutation", action="store_true")
+    _add_config_args(fde_loop)
+    fde_diag = fde_sub.add_parser("diagnose", help="把 spec 证书/评估失败归因到五层")
+    fde_diag.add_argument("--ontology", default="business/fde/interactive_graph.ontology.json")
+    fde_diag.add_argument("--cert", required=True, help="spec_certificate.json 路径")
+    fde_diag.add_argument("--out", default=None, help="诊断报告输出路径（.md）")
 
     roadmap = sub.add_parser("roadmap", help="业务组合拆解 → 形式化任务矩阵 → Lean 路线图")
     roadmap.add_argument("--portfolio", default="business/portfolio.json", help="业务组合 JSON 路径")
@@ -339,6 +374,126 @@ def cmd_roadmap(args: Any) -> int:
     return EXIT_OK
 
 
+def _fde_validate(ontology_path: str) -> tuple[dict[str, Any], list[str], list[str]]:
+    ontology = load_ontology(ontology_path)
+    errors, warnings = validate_ontology(ontology, root=Path(ontology_path).resolve().parent)
+    return ontology, errors, warnings
+
+
+def cmd_fde(args: Any) -> int:
+    action = args.fde_action
+    if action == "validate":
+        _ontology, errors, warnings = _fde_validate(args.ontology)
+        for item in warnings:
+            print("警告: " + item, file=sys.stderr)
+        if errors:
+            print("ontology 校验失败（" + str(len(errors)) + " 个 error）:", file=sys.stderr)
+            for item in errors[:20]:
+                print("  - " + item, file=sys.stderr)
+            return EXIT_ERROR
+        print("ontology: " + str(args.ontology) + "  OK")
+        return EXIT_OK
+    if action == "analyze":
+        ontology = load_ontology(args.ontology)
+        analysis = analyze_ontology(ontology)
+        if args.json:
+            print(json.dumps(analysis, ensure_ascii=False, indent=2))
+            return EXIT_OK
+        print("ontology: " + str(ontology.get("ontology_id")))
+        print("条款 " + str(analysis["requirements"]) + " · T1/T2/T3/T4 = "
+              + "/".join(str(analysis["by_tier"].get(t, 0)) for t in ("T1", "T2", "T3", "T4"))
+              + " · 可判定 " + str(analysis["decidable"])
+              + " · 形式化目标 " + str(analysis["formal_targets"])
+              + " · 定理 " + str(analysis["theorems"]))
+        print("样本 good/bad = " + str(analysis["samples_good"]) + "/" + str(analysis["samples_bad"])
+              + " · blocking unknowns " + str(analysis["blocking_unknowns"])
+              + " · 就绪度 " + str(round(analysis["readiness"] * 100, 1)) + "%")
+        print("下一步:")
+        for item in analysis["next_actions"]:
+            print("  - " + item)
+        return EXIT_OK
+    if action == "questions":
+        ontology = load_ontology(args.ontology)
+        questions = generate_questions(ontology)
+        if args.json:
+            print(json.dumps(questions, ensure_ascii=False, indent=2))
+            return EXIT_OK
+        print("澄清问题 " + str(len(questions)) + " 个:")
+        for q in questions:
+            print("  [" + ("BLOCK" if q["blocking"] else "normal") + "] " + q["id"] + " (" + q["owner"] + "): " + q["question"])
+        return EXIT_OK
+    if action == "compile":
+        oid = str(load_ontology(args.ontology).get("ontology_id"))
+        out = args.out or str(Path("formalized") / "fde" / oid)
+        package = compile_ontology(args.ontology, out)
+        print("ontology: " + str(package["ontology_id"]))
+        print("requirement: " + str(package["requirement_path"]))
+        print("clauses: " + str(len(package["clauses"])) + " → " + ", ".join(package["clauses"]))
+        print("spec 编译: " + ("VALID" if package["spec_valid"] else "INVALID")
+              + " · lint " + str(len(package["lint_errors"])) + " error")
+        if package["lint_errors"]:
+            for item in package["lint_errors"]:
+                print("  - " + str(item.get("code")) + ": " + str(item.get("message")), file=sys.stderr)
+        print("samples: " + str(package["samples"]) + " · config: " + str(package["config_path"]))
+        return EXIT_OK if package["spec_valid"] else EXIT_FAIL
+    if action == "leanify":
+        oid = str(load_ontology(args.ontology).get("ontology_id"))
+        out = args.out or str(Path("formalized") / "fde" / oid / "lean")
+        cfg = _load_cfg(args)
+        manifest = generate_lean(args.ontology, out, check=args.check, cfg=cfg)
+        for item in manifest["files"]:
+            print("Lean 骨架: " + str(item["file"]))
+            print("  template: " + str(item["template"]) + " · data_hash: " + str(item["data_hash"])[:16]
+                  + " · file_hash: " + str(item["file_hash"])[:16])
+            print("  theorems: " + ", ".join(t["name"] for t in item["theorems"]))
+            compile_info = item.get("compile")
+            if compile_info:
+                if compile_info.get("available"):
+                    print("  编译: " + ("OK（含 sorry warning）" if compile_info.get("ok") else "FAILED"))
+                    if not compile_info.get("ok"):
+                        print(compile_info.get("stderr", "")[-800:], file=sys.stderr)
+                else:
+                    print("  编译: 跳过（" + str(compile_info.get("stderr")) + "）")
+        print("manifest: " + str(Path(out) / "lean_manifest.json"))
+        if args.check and any((f.get("compile") or {}).get("ok") is False for f in manifest["files"]):
+            return EXIT_FAIL
+        return EXIT_OK
+    if action == "loop":
+        oid = str(load_ontology(args.ontology).get("ontology_id"))
+        out = args.out or str(Path("formalized") / "fde" / oid / "loop")
+        cfg = _load_cfg(args)
+        report = run_fde_loop(args.ontology, out, candidates_dir=args.candidates,
+                              validate=not args.no_validate, mutation=not args.no_mutation, cfg=cfg)
+        print("ontology: " + str(report["ontology_id"]))
+        print("spec: " + str(report["spec_verdict"]) + " · root " + str(report["spec_root_hash"])[:16])
+        print("样本: good/bad = " + str(report["sample_validation"]["good_count"]) + "/"
+              + str(report["sample_validation"]["bad_count"])
+              + " · mutation kill " + str(report["sample_validation"]["mutation_kill_rate"]))
+        for it in report["iterations"]:
+            failed = []
+            for row in it.get("rows") or []:
+                failed.extend(row.get("failed_gates") or [])
+            print("迭代 " + str(it["iteration"]) + ": " + ("PASS" if it["passed"] else "FAIL")
+                  + " · " + str(it["trace_count"]) + " trace"
+                  + ((" · 失败门禁 " + ", ".join(sorted(set(failed)))) if failed else ""))
+        print("闭环收敛: " + ("是" if report["converged"] else "否"))
+        print("报告: " + str(Path(out) / "loop_report.md"))
+        print("诊断: " + str(len(report["diagnosis"].get("actions") or [])) + " 个动作（见报告）")
+        return EXIT_OK if report["converged"] else EXIT_FAIL
+    if action == "diagnose":
+        cert = json.loads(Path(args.cert).read_text(encoding="utf-8"))
+        ontology = load_ontology(args.ontology) if args.ontology else None
+        diag = diagnose_certificate(cert, ontology)
+        text = render_diagnosis(diag, str((ontology or {}).get("ontology_id") or ""))
+        print(text)
+        if args.out:
+            write_text(Path(args.out), text)
+            print("诊断报告: " + str(args.out))
+        return EXIT_OK
+    print("未知 fde action: " + str(action), file=sys.stderr)
+    return EXIT_ERROR
+
+
 def cmd_doctor(args: Any) -> int:
     cfg = _load_cfg(args)
     doc = lean_doctor(cfg)
@@ -493,7 +648,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     handlers = {"run": cmd_run, "doctor": cmd_doctor, "check": cmd_check,
-                "init": cmd_init, "formalize": cmd_formalize, "roadmap": cmd_roadmap}
+                "init": cmd_init, "formalize": cmd_formalize, "roadmap": cmd_roadmap,
+                "fde": cmd_fde}
     try:
         return handlers[args.command](args)
     except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:

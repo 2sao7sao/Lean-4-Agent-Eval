@@ -19,10 +19,11 @@
 | 评估方案设计 | `docs/04-eval-blueprint.md` | ✅ 完成（trace/task schema、门禁、评分、证书、防作弊、路线图） |
 | **常规任务 → 类 Lean 任务** | `docs/08-formalization-pipeline.md` + `lean_eval/formalize.py` | ✅ 完成（四层模型、命题 DSL、Lean 转化模板、lint/变异/spec 证书，含 3 个案例） |
 | **业务拆解 → Lean 路线** | `docs/10-business-lean-roadmap.md` + `business/portfolio.json` + `lean_eval/business.py` | ✅ 完成（4 业务线/25 任务/61 条款；路线图生成器；2 份 Lean 骨架） |
+| **AI FDE × Lean 闭环** | `docs/11-ai-fde-lean-agent.md` + `lean_eval/ontology.py` + `fde_loop.py` | ✅ MVP（本体→requirement→自动 Lean 陈述→闭环诊断；互动剧实例） |
 | Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
 | 评估器实现 | `lean_eval/`（15 个模块，无第三方依赖） | ✅ 完成（需求编译 + 静态审计 + Lean 内核 + 规则 + 变异 + 报告 + 证书） |
 | 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace + 3 个 requirement） | ✅ 完成 |
-| 测试 | `tests/`（84 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
+| 测试 | `tests/`（92 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
 | 独立评审 | `docs/07-self-review.md` | ✅ 完成（P0/P1 已整改，见 docs/04 §8/§12 与 git log） |
 | 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
 
@@ -142,10 +143,13 @@ A：证书记录 Lean 版本与 commit；公理名（如 native_decide 生成公
 | `docs/08-formalization-pipeline.md` | 常规任务 → 类 Lean 可评估任务（方法论 + 案例） |
 | `docs/09-formalize-review.md` | formalize 流水线对抗性评审与整改 |
 | `docs/10-business-lean-roadmap.md` | 公司业务拆解与 Lean 形式化路线（4 条业务线 / 路线图生成器 / Lean 骨架） |
+| `docs/11-ai-fde-lean-agent.md` | AI FDE × Lean：验收本体、自动形式化、自迭代闭环（方案 + MVP） |
 | `lean_eval/` | 评估器实现 |
 | `examples/` | 示例 task/trace/config/artifacts/requirements |
 | `formalized/` | formalize 输出的可执行 task 与 spec 证书（gitignore，运行时生成） |
-| `tests/` | 单元测试与集成测试（84 用例） |
+| `tests/` | 单元测试与集成测试（92 用例） |
+| `business/fde/` | FDE ontology 示例、样本、候选迭代（MVP） |
+| `lean_eval/ontology.py` `leanify.py` `fde_loop.py` | 本体编译 / 自动 Lean / 闭环编排 |
 | `business/portfolio.json` | 业务组合：业务线 → 能力 → 任务 → 条款/不变量 |
 | `roadmaps/` | 生成出的路线图、requirement 骨架与 Lean 证明骨架 |
 | `scripts/` | 安装/冒烟/一键 demo 脚本 |
