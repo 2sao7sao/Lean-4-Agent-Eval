@@ -22,10 +22,11 @@
 | **AI FDE × Lean 闭环** | `docs/11-ai-fde-lean-agent.md` + `lean_eval/ontology.py` + `fde_loop.py` | ✅ MVP（本体→requirement→自动 Lean 陈述→闭环诊断；互动剧实例） |
 | **Spec v0.1 保证平面** | `lean_eval/fde/` + `scripts/leval.py` + `docs/12-fde-spec-implementation.html` | ✅ MVP（IR/DSL/编译器/G1–G9/合同冻结/ProposalGate/Verdict v2） |
 | **Spec v0.2 TaskLib + Dynamic Schema** | `formal/TaskLib/` + `lean_eval/fde/self_correction.py` + `runner.py` | ✅ M1–M3 纵向 MVP（TaskLib/GuardedFSM/Conservation、Dynamic Loop、真实 agent runner、T3 10 定理） |
+| **在线 DeepSeek FDE** | `lean_eval/fde/agent.py` + `scripts/run_llm_fde_demo.sh` | ✅ 真实 API 调用；deepseek-v4-pro；候选生成 + 动态闭环 |
 | Lean 工具链安装与冒烟 | `docs/06-lean-toolchain.md` + `scripts/` + `leanenv/` | ✅ 完成（Lean 4.35.0 实测） |
 | 评估器实现 | `lean_eval/`（15 个模块，无第三方依赖） | ✅ 完成（需求编译 + 静态审计 + Lean 内核 + 规则 + 变异 + 报告 + 证书） |
 | 可运行示例 | `examples/`（5 个 Lean 任务 + 2 个业务任务 + 20 条 trace + 3 个 requirement） | ✅ 完成 |
-| 测试 | `tests/`（120 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
+| 测试 | `tests/`（125 个用例，含 fake lean、真实内核集成、伪造审计/字符字面量、需求 lint/变异等对抗回归） | ✅ 全部通过 |
 | 独立评审 | `docs/07-self-review.md` | ✅ 完成（P0/P1 已整改，见 docs/04 §8/§12 与 git log） |
 | 一键 demo | `scripts/run_demo.sh` | ✅ 完成 |
 
@@ -150,7 +151,7 @@ A：证书记录 Lean 版本与 commit；公理名（如 native_decide 生成公
 | `lean_eval/` | 评估器实现 |
 | `examples/` | 示例 task/trace/config/artifacts/requirements |
 | `formalized/` | formalize 输出的可执行 task 与 spec 证书（gitignore，运行时生成） |
-| `tests/` | 单元测试与集成测试（120 用例） |
+| `tests/` | 单元测试与集成测试（125 用例） |
 | `lean_eval/fde/` | IR / DSL / 编译器 / Fidelity Gate / 合同 / Verdict v2 / 自纠偏 / M3 runner |
 | `formal/TaskLib/` | Provenance / GuardedFSM / Conservation（类 Mathlib 领域库） |
 | `formal/Lean4AgentEval/` | VerdictV2.lean / Refines.lean（无 sorry） |

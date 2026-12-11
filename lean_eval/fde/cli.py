@@ -20,6 +20,7 @@ from typing import Any
 
 from ..config import load_config
 from ..lean_runner import find_lean
+from .agent import DEFAULT_MODEL, DeepSeekClient, DeepSeekFdeAgent, FdeRequest, load_api_key
 from .contract import ContractError, contract_diff, freeze_contract, review_proposal
 from .compiler import compile_bundle
 from .drt import run_drt
@@ -242,6 +243,49 @@ def cmd_drt(args: Any) -> int:
     return EXIT_OK if result.get("ok") else EXIT_BLOCKED
 
 
+def cmd_llm_propose(args: Any) -> int:
+    schema = load_json(args.schema, {}) if args.schema else {}
+    profile = load_json(args.data_profile, {}) if args.data_profile else {}
+    failure = load_json(args.failure_context, {}) if args.failure_context else {}
+    requirements = load_json(args.requirements, []) if args.requirements else []
+    request = FdeRequest(
+        task_id=args.task_id,
+        data_profile=profile,
+        proposition=args.proposition,
+        schema_version=args.schema_version,
+        schema=schema,
+        failure_context=failure,
+        requirements=requirements,
+    )
+    try:
+        key = load_api_key(args.api_key_file)
+        client = DeepSeekClient(key, model=args.model, endpoint=args.endpoint, timeout=args.timeout)
+        agent = DeepSeekFdeAgent(client, max_tokens=args.max_tokens)
+        proposal = agent.propose(request)
+    except Exception as exc:
+        print("LLM FDE 调用失败: " + str(exc), file=sys.stderr)
+        return EXIT_ERROR
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"request": {"task_id": args.task_id,
+                                           "proposition": args.proposition,
+                                           "schema_version": args.schema_version},
+                               "proposal": proposal.to_dict()}, ensure_ascii=False, indent=2) + "\n",
+                   encoding="utf-8")
+    rec = proposal.call_record
+    usage = rec.get("usage") or {}
+    print("LLM FDE proposal: " + str(out))
+    print("provider=deepseek · model=" + str(rec.get("model"))
+          + " · latency=" + str(rec.get("latency_ms")) + "ms"
+          + " · tokens=" + str(usage.get("total_tokens") or usage.get("completion_tokens") or "-"))
+    print("schema_patches " + str(len(proposal.schema_patches))
+          + " · propositions " + str(len(proposal.propositions))
+          + " · assumptions " + str(len(proposal.assumptions)))
+    for patch in proposal.schema_patches[:5]:
+        print("  patch: " + patch)
+    return EXIT_OK
+
+
 def cmd_doctor(args: Any) -> int:
     cfg = load_config()
     lean = find_lean(cfg)
@@ -345,6 +389,23 @@ def build_parser() -> argparse.ArgumentParser:
     proof_check.add_argument("--domain", default="formal/Lean4AgentEval/Domain/Sales.lean")
     proof_check.add_argument("--out", default=BUILD_DEFAULT + "-m3/proof_report.json")
     proof_check.set_defaults(func=cmd_proof_check)
+
+    llm = sub.add_parser("llm-propose", help="在线 DeepSeek FDE 生成候选 schema/propositions（不裁决）")
+    llm.add_argument("--task-id", required=True)
+    llm.add_argument("--proposition", required=True)
+    llm.add_argument("--schema", default=None, help="当前 DynamicSchema JSON")
+    llm.add_argument("--data-profile", default=None, help="数据画像 JSON")
+    llm.add_argument("--failure-context", default=None, help="失败门禁/反例 JSON")
+    llm.add_argument("--requirements", default=None, help="requirements JSON array")
+    llm.add_argument("--schema-version", type=int, default=0)
+    llm.add_argument("--model", default=DEFAULT_MODEL,
+                     help="DeepSeek 模型；当前 API 支持 deepseek-v4-pro / deepseek-flash，v4.1 会 400")
+    llm.add_argument("--endpoint", default="https://api.deepseek.com/chat/completions")
+    llm.add_argument("--api-key-file", default=None, help="apikey.md 路径；也可用 DEEPSEEK_API_KEY_FILE / DEEPSEEK_API_KEY")
+    llm.add_argument("--max-tokens", type=int, default=6000)
+    llm.add_argument("--timeout", type=float, default=120)
+    llm.add_argument("--out", default=BUILD_DEFAULT + "-llm/proposal.json")
+    llm.set_defaults(func=cmd_llm_propose)
 
     verify = sub.add_parser("verify", help="Receipt v2 -> Verdict v2")
     verify.add_argument("--contract", default=BUILD_DEFAULT + "/contract.frozen.json")

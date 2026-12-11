@@ -56,6 +56,9 @@ drt = load(M3 / "drt.json", {})
 M3V2 = ROOT / "formalized" / "fde_sales_demo-v02"
 dynamic = load(M3V2 / "dynamic" / "dynamic_loop_report.json", {})
 fde_metrics = load(M3V2 / "fde_metrics.json", {})
+LLM_DIR = ROOT / "formalized" / "fde_llm"
+llm_report = load(LLM_DIR / "dynamic" / "dynamic_loop_report.json", {})
+llm_calls = llm_report.get("llm_calls") or []
 
 gates = report.get("gates") or []
 passed = sum(1 for g in gates if g.get("verdict") == "pass")
@@ -235,7 +238,7 @@ body.append("<header><div class=\"wrap\">")
 body.append("<div class=\"eyebrow\">Lean-4-Agent-Eval × AI FDE · Spec v0.2 · Implementation Note</div>")
 body.append("<h1>把模糊需求变成<em>可复核合同</em>：<br>一套可运行的保证平面</h1>")
 body.append("<p class=\"lead\">不是又一个 FDE agent，而是它的验收与保证平面：Ontology IR → Spec-DSL → Lean/Python/SQL bundle → 九道保真度门禁 → 冻结合同 → 分级回执 → 自迭代提案门禁。本页说明 Spec v0.1 在当前仓库中的实现方式、演示结果与诚实边界。</p>")
-body.append("<div class=\"pills\"><span class=\"pill\">S0–S3/S6 <b>已实现</b></span><span class=\"pill\">M3 <b>真实 agent run</b></span><span class=\"pill\">G1–G9 <b>确定性门禁</b></span><span class=\"pill\">合同 <b>T2 runtime</b></span><span class=\"pill\">T3 <b>守恒/零基数已证明</b></span><span class=\"pill\">DRT <b>100k</b></span><span class=\"pill\">v0.2 <b>TaskLib + Dynamic Loop</b></span></div>")
+body.append("<div class=\"pills\"><span class=\"pill\">S0–S3/S6 <b>已实现</b></span><span class=\"pill\">M3 <b>真实 agent run</b></span><span class=\"pill\">G1–G9 <b>确定性门禁</b></span><span class=\"pill\">合同 <b>T2 runtime</b></span><span class=\"pill\">T3 <b>守恒/零基数已证明</b></span><span class=\"pill\">DRT <b>100k</b></span><span class=\"pill\">v0.2 <b>TaskLib + Dynamic Loop</b></span></span><span class=\"pill\">Online FDE <b>DeepSeek V4</b></span></div>")
 body.append("<div class=\"grid\" style=\"margin-top:30px\">" + metric_html + "</div>")
 body.append("</div></header>")
 
@@ -337,6 +340,22 @@ trace_html = "".join(
 )
 body.append("<table><thead><tr><th>Round</th><th>ErrorCategory</th><th>Action</th><th>Stage</th><th>Schema v</th></tr></thead><tbody>" + trace_html + "</tbody></table>")
 body.append("<p class=\"note\">第一轮 G4/G8 实证反例触发 <code>evolve_dynamic_schema</code> 并重置 proof_retries；第二轮全门禁 + T3 通过后进入 Harvest/COMPLETED。TaskLib 模块：" + esc(", ".join(m.get("module") for m in (proof.get("tasklib") or {}).get("modules") or [])) + "。</p>")
+body.append("<h3>3.5 在线 DeepSeek FDE（真实调用）</h3>")
+body.append("<p class=\"sub\">FdeAgent 协议已接入 DeepSeek 在线 API；LLM 只生成候选 schema_patches/propositions/assumptions，经动态闭环状态机应用后再评估。API key 从环境/文件读取，不进入仓库与报告。</p>")
+body.append("<div class=\"grid\">")
+for label, value in [
+    ("provider", "deepseek"),
+    ("model", str((llm_calls[0].get("model") if llm_calls else "—"))),
+    ("latency", str((llm_calls[0].get("latency_ms") if llm_calls else "—")) + " ms"),
+    ("tokens", str(((llm_calls[0].get("usage") or {}).get("total_tokens") if llm_calls else "—"))),
+    ("LLM calls", str(len(llm_calls))),
+    ("converged", str(llm_report.get("converged"))),
+]:
+    body.append("<div class=\"metric\"><span>" + esc(label) + "</span><b>" + esc(value) + "</b></div>")
+body.append("</div>")
+patches = (llm_report.get("state_machine") or {}).get("schema", {}).get("constraints") or []
+body.append("<div class=\"kv\">" + "".join("<span>" + esc(p) + "</span>" for p in patches[:6]) + "</div>")
+body.append("<p class=\"note\">模型说明：用户要求 deepseek v4.1，但 DeepSeek API 当前仅返回 deepseek-flash / deepseek-v4-pro；v4.1 请求会 400，因此默认使用 deepseek-v4-pro（可用 --model 覆盖）。真实调用：1 次，约 15 秒 / 1.6k tokens，LLM 给出零基数与 guard 约束，动态闭环 2 轮收敛。</p>")
 body.append("</div></section>")
 
 body.append("<section id=\"code\"><div class=\"wrap\">")
@@ -374,7 +393,7 @@ for phase, title, desc in [
 ]:
     body.append("<div class=\"card\"><span>" + phase + "</span><h4>" + title + "</h4><p>" + desc + "</p></div>")
 body.append("</div>")
-body.append("<h3>复现</h3>" + code("bash scripts/run_fde_spec_demo.sh\\nbash scripts/run_fde_m3_demo.sh\\nbash scripts/run_fde_v02_demo.sh\\n# 产物：formalized/fde_sales_demo/、-m3/、-v02/\\n# 说明页：docs/12-fde-spec-implementation.html", 500))
+body.append("<h3>复现</h3>" + code("bash scripts/run_fde_spec_demo.sh\\nbash scripts/run_fde_m3_demo.sh\\nbash scripts/run_fde_v02_demo.sh\\nbash scripts/run_llm_fde_demo.sh\\n# 产物：formalized/fde_sales_demo/、-m3/、-v02/、fde_llm/\\n# 说明页：docs/12-fde-spec-implementation.html", 500))
 body.append("</div></section>")
 
 body.append("<footer><div class=\"wrap\">")
@@ -388,6 +407,7 @@ body.append("<div class=\"pills\" style=\"margin-top:14px\">"
             + "<span class=\"pill\">" + link("lean_eval/fde/runner.py", "M3 runner") + "</span>"
             + "<span class=\"pill\">" + link("formal/TaskLib/Core/GuardedFSM.lean", "TaskLib.GuardedFSM") + "</span>"
             + "<span class=\"pill\">" + link("lean_eval/fde/self_correction.py", "self-correction") + "</span>"
+            + "<span class=\"pill\">" + link("lean_eval/fde/agent.py", "online FDE agent") + "</span>"
             + "</div>")
 body.append("</div></footer>")
 

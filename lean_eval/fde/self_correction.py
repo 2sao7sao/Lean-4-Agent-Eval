@@ -11,6 +11,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
 
+from .agent import FdeRequest
+
 
 class LoopStage(str, Enum):
     SOURCE_CURATION = "source_curation"
@@ -272,7 +274,9 @@ class SelfCorrectionStateMachine:
                                   reason, ticket=ticket)
 
     # ---- 应用决策 ----
-    def apply(self, decision: CorrectionDecision) -> None:
+    def apply(self, decision: CorrectionDecision,
+              extra_patches: list[str] | None = None,
+              agent_record: dict[str, Any] | None = None) -> None:
         self.stage = decision.next_stage
         if decision.ticket is not None:
             if len(self.tickets) < self.max_clarifications:
@@ -288,6 +292,7 @@ class SelfCorrectionStateMachine:
                     patches = ["resolve_ambiguity"]
             if decision.action == "add_preconditions":
                 patches = patches + ["add_precondition:" + str(self.last_response.proof_theorems[:1])]
+            patches.extend(extra_patches or [])
             self.schema.evolve(decision.reason, patches or ["schema_patch"],
                                evidence=self.last_response.counterexamples if self.last_response else [])
             self.schema_evolutions += 1
@@ -307,6 +312,7 @@ class SelfCorrectionStateMachine:
             "schema_version": self.schema.version,
             "proof_retries": self.proof_retries,
             "ticket": decision.ticket.to_dict() if decision.ticket else None,
+            "agent_call": agent_record,
         })
 
     def checklist(self) -> ProgressChecklist:
@@ -399,7 +405,9 @@ def run_dynamic_loop(task_id: str, out_dir: str | Path,
                      round_evaluator: Callable[[int, DynamicSchema], EvalResponse],
                      max_rounds: int = 6, max_schema_evolutions: int = 3,
                      max_proof_retries: int = 2,
-                     state_machine: SelfCorrectionStateMachine | None = None) -> dict[str, Any]:
+                     state_machine: SelfCorrectionStateMachine | None = None,
+                     fde_agent: Any = None,
+                     agent_context: dict[str, Any] | None = None) -> dict[str, Any]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     sm = state_machine or SelfCorrectionStateMachine(
@@ -408,11 +416,30 @@ def run_dynamic_loop(task_id: str, out_dir: str | Path,
         max_proof_retries=max_proof_retries,
     )
     rounds: list[dict[str, Any]] = []
+    llm_calls: list[dict[str, Any]] = []
     for round_no in range(1, max_rounds + 1):
         sm.round = round_no
         response = round_evaluator(round_no, sm.schema)
         decision = sm.route(response)
-        sm.apply(decision)
+        agent_record = None
+        if fde_agent is not None and decision.action in {
+                "evolve_dynamic_schema", "realign_semantics", "add_preconditions"}:
+            ctx = agent_context or {}
+            request = FdeRequest(
+                task_id=task_id,
+                data_profile=dict(ctx.get("data_profile") or {}),
+                proposition=str(ctx.get("proposition") or ""),
+                schema_version=sm.schema.version,
+                schema=sm.schema.to_dict(),
+                failure_context=response.to_dict(),
+                requirements=list(ctx.get("requirements") or []),
+            )
+            proposal = fde_agent.propose(request)
+            sm.apply(decision, extra_patches=proposal.schema_patches, agent_record=proposal.call_record)
+            agent_record = proposal.call_record
+            llm_calls.append(agent_record)
+        else:
+            sm.apply(decision)
         rounds.append({
             "round": round_no,
             "response": response.to_dict(),
@@ -420,6 +447,7 @@ def run_dynamic_loop(task_id: str, out_dir: str | Path,
             "stage": sm.stage.value,
             "checklist": sm.checklist().to_dict(),
             "schema_version": sm.schema.version,
+            "agent_call": agent_record,
         })
         if sm.stage in {LoopStage.COMPLETED, LoopStage.HUMAN_CLARIFY, LoopStage.HARVEST_TASKLIB}:
             break
@@ -434,6 +462,7 @@ def run_dynamic_loop(task_id: str, out_dir: str | Path,
         "state_machine": sm.to_dict(),
         "checklist": sm.checklist().to_dict(),
         "correction_trace": sm.trace,
+        "llm_calls": llm_calls,
         "rounds_detail": rounds,
     }
     (out / "dynamic_loop_report.json").write_text(

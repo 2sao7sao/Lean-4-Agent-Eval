@@ -138,7 +138,8 @@ def run_loop(ontology_path: str | Path, out_dir: str | Path,
 def run_dynamic_loop(task_id: str, out_dir: Any, round_evaluator: Any,
                      max_rounds: int = 6, max_schema_evolutions: int = 3,
                      max_proof_retries: int = 2,
-                     state_machine: Any = None) -> dict[str, Any]:
+                     state_machine: Any = None, fde_agent: Any = None,
+                     agent_context: dict[str, Any] | None = None) -> dict[str, Any]:
     """按轮执行评估并调用 SelfCorrectionStateMachine.route()。
 
     round_evaluator(round_no, schema) -> EvalResponse。
@@ -148,7 +149,9 @@ def run_dynamic_loop(task_id: str, out_dir: Any, round_evaluator: Any,
                              max_rounds=max_rounds,
                              max_schema_evolutions=max_schema_evolutions,
                              max_proof_retries=max_proof_retries,
-                             state_machine=state_machine)
+                             state_machine=state_machine,
+                             fde_agent=fde_agent,
+                             agent_context=agent_context)
 
 
 def render_loop_report(report: dict[str, Any], ontology: dict[str, Any]) -> str:

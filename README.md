@@ -189,7 +189,25 @@ bash scripts/run_fde_m3_demo.sh     # M3 真实 agent + T3
 bash scripts/run_fde_v02_demo.sh    # v0.2 TaskLib + Dynamic Schema
 ```
 
-当前实测：10 条 T3 定理、合同 model_evidence_tier=T3、runtime T2、DRT 100,000 组 Python↔SQL 零分歧、自纠偏 2 轮收敛、120 个测试通过。**边界**：在线 LLM FDE 尚未接入（`FdeAgent` 协议 + Replay/确定性替身已就绪）；Harvest 未自动写入 TaskLib 主干；沙箱没有 OS 级网络隔离；完整 Lean 原生 1e5 DRT 待补。
+当前实测：10 条 T3 定理、合同 model_evidence_tier=T3、runtime T2、DRT 100,000 组 Python↔SQL 零分歧、自纠偏 2 轮收敛、125 个测试通过。**边界**：Harvest 未自动写入 TaskLib 主干；沙箱没有 OS 级网络隔离；完整 Lean 原生 1e5 DRT 待补。
+
+### 2.10 在线 DeepSeek FDE（真实调用）
+
+`FdeAgent` 协议已接入 DeepSeek 在线 API。API key 从环境变量或本地文件读取，**不进入仓库、不写报告**：
+
+```bash
+export DEEPSEEK_API_KEY_FILE=/Users/7sao/Desktop/apikey.md
+# 或 export DEEPSEEK_API_KEY=sk-...
+python3 scripts/leval.py llm-propose \
+  --task-id sales_snapshot \
+  --proposition "上期为0时增长率必须为Undefined，且各维度delta之和等于总额差" \
+  --model deepseek-v4-pro --out formalized/fde_llm/proposal.json
+bash scripts/run_llm_fde_demo.sh   # 真实 LLM 接入自纠偏闭环
+```
+
+- **模型说明**：你要求 `deepseek v4.1`，但 DeepSeek API 当前只列出 `deepseek-flash` / `deepseek-v4-pro`；`deepseek-v4.1` 调用返回 400。因此默认使用可用的 **deepseek-v4-pro**，`--model` 可随时切换（等 v4.1 上线后改这一处即可）。
+- **实测**：1 次真实调用（约 15s / 1.6k tokens），LLM 返回零基数与 guard 约束补丁，动态闭环 2 轮收敛；调用记录含 model / latency / tokens / request_id / prompt_hash / response_hash。
+- **边界**：LLM 只生成候选 schema/proposition，不参与门禁裁决；在线调用失败会显式报错，不静默降级。
 
 ---
 
@@ -351,7 +369,7 @@ python -m unittest discover -s tests -t . -v                # 跑测试
 python -m unittest discover -s tests -t . -v
 ```
 
-覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 120 个用例）。
+覆盖：文本/注释解析、trace 适配、候选抽取优先级、静态审计、statement 保护、规则引擎 19 种原子谓词 + 组合子 + JSON Schema、fake lean、真实 Lean 集成、评分聚合、报告/证书确定性、**需求编译/lint/变异/spec 证书/CLI**（共 125 个用例）。
 
 ---
 
@@ -380,7 +398,7 @@ python -m unittest discover -s tests -t . -v
 - [docs/09-formalize-review.md](docs/09-formalize-review.md)：formalize 流水线对抗性评审（P0/P1 问题与整改记录）
 - [docs/10-business-lean-roadmap.md](docs/10-business-lean-roadmap.md)：把公司业务拆成 4 条线 / 25 个任务，并给出 T1→T2→T3 Lean 路线
 - [docs/11-ai-fde-lean-agent.md](docs/11-ai-fde-lean-agent.md)：AI FDE × Lean 的端到端方案（验收本体、自动 Lean、自迭代闭环、信任边界）
-- [docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)：保证平面实现说明（HTML：架构、九道门禁、M3/T3、TaskLib/Dynamic Loop、诚实边界）
+- [docs/12-fde-spec-implementation.html](docs/12-fde-spec-implementation.html)：保证平面实现说明（HTML：架构、九道门禁、M3/T3、TaskLib/Dynamic Loop、在线 DeepSeek FDE、诚实边界）
 - [roadmaps/00-portfolio.md](roadmaps/00-portfolio.md)：生成出的业务路线图总览（任务矩阵 / Lean 项目 / 阶段计划）
 
 ---

@@ -10,3 +10,7 @@ formalized/
 # Lean build artifacts
 *.olean
 *.ilean
+
+# local secrets
+apikey.md
+.env
