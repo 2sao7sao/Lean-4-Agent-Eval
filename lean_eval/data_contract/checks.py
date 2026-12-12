@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..util import sha256_file, sha256_obj
+from ..util import sha256_file, sha256_obj, write_json
 
 
 def load(path: Path):
@@ -108,14 +108,45 @@ EVIDENCE = ("manifest.json", "answers.json", "data_contract.json", "field_mappin
             "reference_params.json", "legacy_result.json", "controls.json")
 
 
-def contract(out, plan, result_key, ref, snapshot_id):
+CHAT_EVIDENCE = ("intake.json", "verification_plan.json")
+
+
+def verification_plan(plan, fields):
+    """Separate actual checks from supporting arithmetic and human decisions."""
+    algebra = []
+    for label, (left, op, right) in plan["derived"].items():
+        name = "sum_add" if op == "+" else "sum_sub"
+        algebra.append({
+            "criterion": "exact." + label, "expression": [left, op, right],
+            "theorem": "TaskLib.MetricTotals." + name,
+            "source": "formal/TaskLib/Algebra/MetricTotals.lean",
+            "assumptions": "Two integer measures already aligned to exactly the same entities and unit.",
+            "scope": "Arithmetic identity only. No SQL, join or agent proof.",
+        })
+    return {
+        "human_review": {"scope": plan["scope"], "unit": plan["unit"], "reviewer": plan["reviewed_by"],
+                         "decisions": ["entity grain", "filters", "conversions", "missing children"],
+                         "difference_review": plan["difference_review"]},
+        "runtime_checks": criteria(fields), "data_preconditions": "validation.json",
+        "formal_model": algebra, "lean_executed_during_build": False,
+    }
+
+
+def contract(out, plan, result_key, ref, snapshot_id, intake=None):
+    evidence = EVIDENCE
+    if intake is not None:
+        write_json(out / "intake.json", intake)
+        write_json(out / "verification_plan.json", verification_plan(plan, list(next(iter(ref.values())))))
+        evidence += CHAT_EVIDENCE
     body = {
         "schema": "data-eval.v1", "snapshot_id": snapshot_id, "goal": plan["goal"],
         "scope": plan["scope"], "reviewed_by": plan["reviewed_by"], "unit": plan["unit"],
         "result_key": result_key, "format": "json_object_keyed_by_id",
         "evidence_class": "runtime_check", "requirements": criteria(list(next(iter(ref.values())))),
-        "evidence_sha256": {name: sha256_file(out / name) for name in EVIDENCE},
+        "evidence_sha256": {name: sha256_file(out / name) for name in evidence},
     }
+    if intake is not None:
+        body["intake"] = "chat.v1"
     return {**body, "contract_hash": sha256_obj(body)}
 
 
@@ -126,8 +157,9 @@ def check(bundle, candidate_path, expected_hash=None):
     digest = obj.pop("contract_hash", None)
     if digest != sha256_obj(obj) or (expected_hash is not None and expected_hash != digest):
         raise ValueError("合同摘要不一致")
-    if obj.get("schema") != "data-eval.v1" or obj.get("evidence_sha256") != {
-            name: sha256_file(bundle / name) for name in EVIDENCE}:
+    evidence = EVIDENCE + (CHAT_EVIDENCE if obj.get("intake") == "chat.v1" else ())
+    if obj.get("schema") != "data-eval.v1" or obj.get("intake") not in (None, "chat.v1") or obj.get("evidence_sha256") != {
+            name: sha256_file(bundle / name) for name in evidence}:
         raise ValueError("合同版本未知或随附证据已变化")
     ref = load(bundle / "reference.json")
     if not isinstance(ref, dict) or not ref or not isinstance(next(iter(ref.values())), dict):

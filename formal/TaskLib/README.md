@@ -5,6 +5,7 @@
 | `Core/Provenance.lean` | `SourceMeta`、`SoTEntry`、`SimplePersistentEnvExtension` 持久化注册表、`resolveSoTConflict`、`traceDirectSources` / `traceLineage` | `import Lean` |
 | `Core/GuardedFSM.lean` | `GuardedFSM` class（guard/apply/invariant/[DecidablePred]）、`step`、`InvariantPreserved`、`NoDeadlock`、`auditSnapshots` | `import Init` |
 | `Algebra/Conservation.lean` | `Conservable`、`trace_conserves`、`MonotonicTransition`、`SeparationOfDuties` | `import Init` |
+| [Algebra/MetricTotals.lean](Algebra/MetricTotals.lean) | 对已按对象对齐的整数对，证明逐行加减后求和与分别求和后加减一致。仅覆盖算术关系。 | `import Init` |
 
 ## 编译
 
@@ -17,6 +18,7 @@ export LEAN_PATH=$PWD
 lean -o TaskLib/Core/Provenance.olean TaskLib/Core/Provenance.lean
 lean -o TaskLib/Core/GuardedFSM.olean TaskLib/Core/GuardedFSM.lean
 lean -o TaskLib/Algebra/Conservation.olean TaskLib/Algebra/Conservation.lean
+lean TaskLib/Algebra/MetricTotals.lean
 ```
 
 `formal/Lean4AgentEval/Domain/Sales.lean` 通过 `import TaskLib.Core.Provenance` /

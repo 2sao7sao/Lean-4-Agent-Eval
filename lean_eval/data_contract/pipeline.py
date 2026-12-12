@@ -91,7 +91,7 @@ def report(out, status, questions, diff, note, digest=None):
 
 
 def build(source: Path, kind: str, legacy_sql: Path, out: Path, answers: Path | None = None,
-          selected: list[str] | None = None):
+          selected: list[str] | None = None, *, intake=None):
     out.mkdir(parents=True, exist_ok=False)
     diff = {"status": "NOT_COMPUTED"}
     try:
@@ -171,7 +171,7 @@ def build(source: Path, kind: str, legacy_sql: Path, out: Path, answers: Path | 
                 "provenance": {"snapshot_id": sid, "decisions": "answers.json", "fields": "field_mapping.json"},
             })
             write_json(out / "controls.json", controls(ref))
-            final = contract(out, plan, result_key, ref, sid)
+            final = contract(out, plan, result_key, ref, sid, intake)
             summary = report(out, "READY", [], diff, "已生成可执行的逐对象结果合同，参考值和评分器控制均已核对。",
                              final["contract_hash"])
             write_json(out / "evaluation_contract.json", final)
@@ -185,17 +185,31 @@ def build(source: Path, kind: str, legacy_sql: Path, out: Path, answers: Path | 
         return report(out, "ERROR", [], diff, str(exc))
 
 
-def add_command(sub):
-    parser = sub.add_parser("data-contract", help="多表字段映射、旧 SQL 对账与逐项验收")
-    actions = parser.add_subparsers(dest="data_action", required=True)
-    build_cmd = actions.add_parser("build", help="发现候选，提供已核对的口径后生成合同")
+def _source_args(build_cmd):
     source = build_cmd.add_mutually_exclusive_group(required=True)
     source.add_argument("--csv-dir", type=Path, help="UTF-8 CSV 目录")
     source.add_argument("--sqlite", type=Path, help="只读 SQLite 文件")
     build_cmd.add_argument("--table", action="append", help="按表名选取，可重复，默认全部")
     build_cmd.add_argument("--legacy-sql", required=True, type=Path, help="只读 SQLite 查询文件")
-    build_cmd.add_argument("--answers", type=Path, help="确认口径 JSON")
     build_cmd.add_argument("--out", required=True, type=Path, help="新的证据目录")
+
+
+def add_command(sub):
+    parser = sub.add_parser("data-contract", help="多表字段映射、旧 SQL 对账与逐项验收")
+    actions = parser.add_subparsers(dest="data_action", required=True)
+    build_cmd = actions.add_parser("build", help="发现候选，提供已核对的口径后生成合同")
+    _source_args(build_cmd)
+    build_cmd.add_argument("--answers", type=Path, help="确认口径 JSON")
+    chat = actions.add_parser("chat", help="由目标、数据和简短问答起草并核验合同")
+    _source_args(chat)
+    chat.add_argument("--goal", required=True, help="本次希望验收的业务结果")
+    chat.add_argument("--dictionary", type=Path, help="可选数据字典，原表.列名到中文说明的 JSON 对象")
+    chat.add_argument("--reviewer", default="local-chat", help="确认来源标签，默认 local-chat")
+    resume = actions.add_parser("resume", help="继续上次暂停的问答")
+    resume.add_argument("--session", type=Path, required=True)
+    for action in (chat, resume):
+        action.add_argument("--model", help="显式调用 DeepSeek 模型，发送目标、字段画像、SQL、字典与澄清内容")
+        action.add_argument("--api-key-file", type=Path, help="模型密钥文件，仅配合 --model")
     check_cmd = actions.add_parser("check", help="按已生成合同核验候选结果")
     check_cmd.add_argument("--bundle", required=True, type=Path)
     check_cmd.add_argument("--candidate", required=True, type=Path)
@@ -204,6 +218,9 @@ def add_command(sub):
 
 def command(args):
     try:
+        if args.data_action in ("chat", "resume"):
+            from .chat import run_chat
+            return run_chat(args)
         if args.data_action == "build":
             result = build(args.csv_dir or args.sqlite, "csv" if args.csv_dir else "sqlite",
                            args.legacy_sql, args.out, args.answers, args.table)

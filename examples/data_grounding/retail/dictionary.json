@@ -1,0 +1,8 @@
+{
+  "orders.order_code": "订单标识，保留前导零。",
+  "orders.paid_fen": "订单金额，以人民币分记录。",
+  "lines.order_ref": "订单明细对应的订单标识。",
+  "lines.line_total_yuan": "商品明细金额，以人民币元记录。",
+  "refunds.order_no": "退款申请关联的订单标识，退款归属口径待确认。",
+  "refunds.refund_fen": "退款金额，以人民币分记录。"
+}

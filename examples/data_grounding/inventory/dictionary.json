@@ -1,0 +1,7 @@
+{
+  "items.sku": "商品编码，保留前导零。",
+  "items.opening": "期初件数。",
+  "receipts.sku_ref": "收货单上的商品编码。",
+  "receipts.boxes": "本次收到的整箱数，每箱12件。",
+  "receipts.state": "posted 为已过账，pending 为待处理。"
+}
