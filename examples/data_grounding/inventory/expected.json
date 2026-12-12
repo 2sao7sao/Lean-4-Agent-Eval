@@ -1,0 +1,5 @@
+{
+  "A001": {"opening_qty": 15, "received_qty": 36, "closing_qty": 51},
+  "B008": {"opening_qty": 6, "received_qty": 0, "closing_qty": 6},
+  "C010": {"opening_qty": 0, "received_qty": 0, "closing_qty": 0}
+}

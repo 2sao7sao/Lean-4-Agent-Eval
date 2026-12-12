@@ -1,0 +1,4 @@
+receipt_id,sku_ref,boxes,state
+r1,A001,2,posted
+r2,A001,1,posted
+r3,B008,3,pending

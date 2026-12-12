@@ -24,6 +24,7 @@ from typing import Any
 from . import __version__
 from .business import analyze_portfolio, load_portfolio, validate_portfolio, write_roadmaps
 from .config import PROFILES, load_config
+from .data_contract import pipeline as data_contract
 from .fde_loop import run_loop as run_fde_loop
 from .formalize import formalize as run_formalize
 from .lean_runner import doctor as lean_doctor
@@ -58,6 +59,7 @@ def build_parser() -> Any:
     )
     parser.add_argument("--version", action="version", version="lean_eval " + __version__)
     sub = parser.add_subparsers(dest="command", required=True)
+    data_contract.add_command(sub)
 
     run = sub.add_parser("run", help="批量评估：tasks x traces")
     run.add_argument("--tasks", nargs="+", required=True, help="task 文件或目录（jsonl/json）")
@@ -652,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     handlers = {"run": cmd_run, "doctor": cmd_doctor, "check": cmd_check,
                 "init": cmd_init, "formalize": cmd_formalize, "roadmap": cmd_roadmap,
-                "fde": cmd_fde}
+                "fde": cmd_fde, "data-contract": data_contract.command}
     try:
         return handlers[args.command](args)
     except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:

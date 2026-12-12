@@ -40,7 +40,7 @@ Agent 写出了看似合理的答案，也可能用错数据、重复统计，�
 
 | 能力 | 当前实现 |
 | --- | --- |
-| 读取、统一、验证多表 | 新增离线三表实验：显式字段/单位映射、键与关联校验、原 SQL 对账、双路径复算和 12 个实验控制；映射与规则由人工预设。 |
+| 生成数据合同和评估合同 | CSV / SQLite 多表与旧 SQL → 字段和关联候选 → 澄清问题 → 双路径复算与差异报告 → 可执行的逐对象验收。见[使用说明](docs/14-data-contract.md)。 |
 | 描述评估目标 | 结构化需求与 Ontology IR，即机器可读的任务、数据、动作和权限描述；通用对话入口仍待建设。 |
 | 检查规格 | 静态检查、正反例、变异、澄清记录和审查确认；销售编译器按领域模板生成 Lean/Python/SQL 模型。 |
 | 执行并检查交付 | 本地命令适配器生成分析 JSON、实际 PPTX 和 trace；评估器复算数值并提取页面文本。 |
@@ -52,7 +52,7 @@ Agent 写出了看似合理的答案，也可能用错数据、重复统计，�
 <a id="quick-start"></a>
 ## 快速开始
 
-需要 Python 3.10+。先用订单、明细、退款三张合成表，检查字段不统一和关联重复计算。只依赖标准库，无需模型密钥或 Lean 环境。
+用 Python 3.10+ 从三张合成表和旧 SQL 生成合同，再核验按订单提交的结果。以下命令使用随附的模拟口径，只依赖标准库。
 
 ```bash
 git clone https://github.com/2sao7sao/Lean-4-Agent-Eval.git
@@ -60,14 +60,20 @@ cd Lean-4-Agent-Eval
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 输出目录须不存在，以保留每次运行证据。
-python examples/data_grounding/retail/demo.py --out reports/data-grounding
-python -m unittest tests.test_data_grounding_demo -v
+python -m lean_eval data-contract build \
+  --csv-dir examples/data_grounding/retail \
+  --legacy-sql examples/data_grounding/retail/legacy.sql \
+  --answers examples/data_grounding/retail/answers.json \
+  --out reports/retail-ready
+
+python -m lean_eval data-contract check \
+  --bundle reports/retail-ready \
+  --candidate examples/data_grounding/retail/expected.json
 ```
 
-查看 `reports/data-grounding/report.md`、`comparison.json` 和 `ontology.proposed.json`。正确净额为 **160 元**；直接关联明细与退款的故障 SQL 得到 **230 元**。Python 从原始 CSV、SQLite 从统一后的表分别复算，均匹配独立手写参考。
+查看 `reports/retail-ready/report.md`。订单 `0001` 有两条明细和两笔退款，直接关联后产生四行。旧 SQL 算出 **230 元**，逐订单复算得到 **160 元**。随附口径记录了这笔差异的原因，因此合同为 `READY`，旧查询仍标记 `DIFFERENT`。手工答案通过，把候选文件换成 `reports/retail-ready/legacy_result.json` 会得到 `FAIL`。
 
-**12 个实验控制通过**：正常、边界、异常、变形测试和评分器反例。该实验只覆盖固定三表规则，尚未接入通用对话、公共 benchmark、真实 Agent 或 Lean 多表证明，也未修复旧 FDE 验收器。见[完整口径与产物说明](docs/13-data-grounded-evaluation.md#4-可运行的三表试点)。
+**使用自己的表时**，首次省略 `--answers` 并选择新的输出目录。系统会返回 `NEEDS_REVIEW`（退出码 2），生成候选、问题和答案模板。核对口径后再次运行，未解释的差异会暂停生成评估合同。详见[数据合同指南](docs/14-data-contract.md)和[库存样例](examples/data_grounding/inventory)。
 
 <details>
 <summary><strong>已有组件：结构化需求与 trace 离线检查</strong></summary>
@@ -106,9 +112,9 @@ flowchart TD
   H --> I["逐项判定 + 固定标准下迭代"]
 ```
 
-**图示为目标架构，尚未整体接通。** 多表实验独立运行；当前生产代码中的数据画像仍主要读取单张 CSV，销售 IR 使用固定 `SalesRow` 模板。多表本体草稿还不是现有 FDE 编译器的兼容输入。
+**图中已接通多表数据到逐对象结果验收。** 新模块按选定表全量读取，支持单主表、直接关联的子表和整数指标。字段候选由规则产生，关键口径以 JSON 确认。销售 FDE 仍使用单表模板，多表合同尚未接入该流程、真实 Agent trace 或 Lean 多表证明。
 
-现有两个入口：`python -m lean_eval` 负责通用 task/trace 评估和结构化需求编译；`python scripts/leval.py` 负责销售规格、保真度门禁、合同审查、本地运行和证明挂载。销售 demo 从已确认请求夹具开始，尚未通过开放式沟通获得确认。
+另有两个入口。`python -m lean_eval` 支持通用 task/trace 评估和结构化需求编译。`python scripts/leval.py` 负责销售规格、合同审查、本地运行和证明挂载。
 
 销售编译器使用领域模板，尚不能理解并执行任意规格表达式。模型给出的修改是候选方案，需要实际应用后重新编译、执行检查，才能证明改进有效。
 
@@ -117,7 +123,7 @@ flowchart TD
 
 | 验证方向 | 场景或候选测试集 | 当前状态 |
 | --- | --- | --- |
-| 多表统一与取数 | 零售三表；后续扩展库存、订阅和工单数据 | 零售合成实验可运行；其他场景待实现。 |
+| 多表统一与取数 | 零售净额、库存入库、团队工单用时 | 零售与库存有可运行 CSV 样例，工单以合成 SQLite 回归测试覆盖。 |
 | 发现可关联的表 | [LakeBench](https://github.com/BIT-DataLab/LakeBench) | 已调研；待选择有标注的小子集。 |
 | 数据库取数与业务上下文 | [BIRD](https://bird-bench.github.io/) / [LiveSQLBench](https://livesqlbench.ai/) | 已调研；优先考虑本地 SQLite 子集。 |
 | 复杂 SQL 工作流 | [Spider 2.0](https://spider2-sql.github.io/) | 已调研；待固定任务版本与环境。 |
@@ -172,12 +178,12 @@ python scripts/leval.py llm-propose \
 <a id="current-evidence"></a>
 ## 当前验证记录
 
-本地复核日期：**2026-12-11**；Python 3.12.6、Lean 4.35.0。本次加入三表实验后重跑全部测试；其余 FDE 深度审查基于源码 **[`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)**，对应实现未改动。没有调用模型 API。
+本地复核于 **2026-12-12**，使用 Python 3.12.6 和 Lean 4.35.0。下方旧 FDE 审查基于 [`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)。本次没有调用模型 API。
 
 | 检查 | 实际结果 | 能说明什么 |
 | --- | --- | --- |
-| `python -m unittest discover -s tests -t . -v` | **132 项通过，无跳过** | 包含新增 7 项三表回归测试，以及现有确定性适配器与 Lean 测试。 |
-| 新三表实验 | **12 个控制通过**；正确 160 元，故障 SQL 230 元 | 手工参考、原 CSV Python 路径、统一表 SQL 路径在该合成口径下一致。 |
+| `python -m unittest discover -s tests -t . -v` | **144 项通过，无跳过** | 包含 12 项新模块测试、旧三表实验与原有 FDE / Lean 回归。 |
+| 数据合同与评估合同 | 零售净额 160 元，旧结果 230 元被拒。期末库存 57 件，含无收货商品。 | 两套模拟口径的结果匹配各自手工答案。SQLite 工单测试另核对零工时团队。 |
 | 旧结构化需求夹具 | `VALID`；正确样本通过，错误样本被拒；变异检出率 `1.0` | 随附规格夹具上的评估行为符合预期。 |
 | 销售适配器与运行验收 | 进程退出 `0`；收集到实际分析/PPTX；基准判定 `pass` | 正常的本地文件交付路径可运行。 |
 | 独立 Python↔SQL 差分检查 | **100,000 组**，零分歧 | 限定随机生成范围内的实现一致性；与 Fidelity G8 内部的随机输入接线问题分开记录。 |
@@ -201,7 +207,7 @@ python scripts/leval.py llm-propose \
 | 优先级 | 下一项验收目标 |
 | --- | --- |
 | **1 · 先让裁判可靠** | 拒绝漏分组、过期证据、未知检查项和合同不匹配；审计定理依赖；拒绝不支持的规格修改。每个已发现误接受都成为回归反例。 |
-| **2 · 建立数据合同** | 把三表实验推进为 CSV/SQLite 数据接入模块：取样、字段映射、关联合同、原 SQL 对账和有来源的本体。 |
+| **2 · 扩展数据合同** | 增加按实体取样、复合键和跨期规则，扩展前继续保持逐项对账和口径确认。 |
 | **3 · 沟通生成标准** | 根据需求、数据字典和已有 SQL 提出澄清问题；确认关键口径后生成验收条款、检查器、独立参考与反例。 |
 | **4 · 接入多业务与真实 Agent** | 固定公开 benchmark 子集，扩展库存/订阅/客服场景，独立采集工具 trace，检查真实交付与 PPT 渲染。 |
 | **5 · 固定标准迭代** | 应用真实修改并重新执行，区分数据错误、语义错误、Agent 错误和评估器错误；在保留集上衡量改进。 |
@@ -212,7 +218,7 @@ python scripts/leval.py llm-propose \
 | 资源 | 用途 |
 | --- | --- |
 | [数据先行架构](docs/13-data-grounded-evaluation.md) | 多表读取、统一与验证、FDE 本体、Lean 边界和多业务实验计划。 |
-| [三表可运行实验](examples/data_grounding/retail) | 合成 CSV、显式数据合同、故障/参考 SQL、独立答案与运行脚本。 |
+| [数据合同指南](docs/14-data-contract.md) · [零售](examples/data_grounding/retail) · [库存](examples/data_grounding/inventory) | 生成口径模板、对账、审查差异、验收 JSON 结果。 |
 | [需求形式化流程](docs/08-formalization-pipeline.md) | 结构化需求、执行检查、反例与证书。 |
 | [FDE 方案](docs/11-ai-fde-lean-agent.md) | 任务建模、形式化和迭代设计；阅读时区分计划与实现。 |
 | [实现说明](docs/12-fde-spec-implementation.html) | 生成的 HTML 说明，证据对应生成它的那次运行。 |

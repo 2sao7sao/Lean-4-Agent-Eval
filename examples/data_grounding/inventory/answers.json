@@ -1,0 +1,25 @@
+{
+  "snapshot_id": "2c4d5034ff6c3412fb915f92c40c02d6763fc5cc897cc0e0869b40f0665be126",
+  "goal": "逐商品核验收货后的库存件数",
+  "scope": "完整合成快照，只有入库，每箱12件，只计已过账收货，无收货记录时保留期初库存。",
+  "reviewed_by": "synthetic fixture · inventory v1",
+  "unit": "piece",
+  "legacy_input": "raw",
+  "root": "items",
+  "tables": {
+    "items": {
+      "key": "sku", "rename": {}, "where": {}, "require": {"unit": ["piece"]}
+    },
+    "receipts": {
+      "key": "receipt_id", "link": "sku_ref", "missing": "zero", "rename": {},
+      "where": {"state": ["posted"]}, "require": {"state": ["posted", "pending"]}
+    }
+  },
+  "measures": {
+    "opening_qty": {"source": "items.opening", "factor": 1, "allow_negative": false},
+    "received_qty": {"source": "receipts.boxes", "factor": 12, "allow_negative": false}
+  },
+  "derived": {"closing_qty": ["opening_qty", "+", "received_qty"]},
+  "reconcile": {},
+  "difference_review": null
+}

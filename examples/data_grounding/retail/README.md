@@ -1,5 +1,7 @@
 # Three-table grounding experiment
 
+The reusable [data contract module](../../../docs/14-data-contract.md) accepts these CSV files, `legacy.sql`, and [answers.json](answers.json). The latter records the simulation rules and the reviewed explanation for the known join error. See the [project quick start](../../../README.md#quick-start) for the executable contract. The original experiment below still uses its separate `contract.json`.
+
 Run from the repository root with Python 3.10+:
 
 ```bash

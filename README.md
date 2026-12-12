@@ -40,7 +40,7 @@ Multi-table analysis is the first validation path. Procurement, SaaS operations,
 
 | Capability | Current implementation |
 | --- | --- |
-| Read, align, and validate tables | New offline three-table experiment: explicit field/unit mappings, key and relationship checks, existing-SQL reconciliation, two reference paths, and 12 fixture controls. Rules and mappings are manually authored. |
+| Build data and evaluation contracts | Multiple CSV or SQLite tables and existing SQL → proposed mappings and joins → clarification → two reference calculations and a diff → executable checks per entity. See the [guide in Chinese](docs/14-data-contract.md). |
 | Define what to evaluate | Structured requirements and an ontology IR: a machine-readable description of the task, data, actions, and policies. General conversational intake is still a target. |
 | Check the specification | Lint, positive/negative examples, mutations, clarification records, and review confirmation. The sales compiler emits fixed-domain Lean/Python/SQL models. |
 | Run and inspect a delivery | A local command adapter writes `analysis.json`, an actual `report.pptx`, and a trace; the verifier recomputes numbers and extracts slide text. |
@@ -52,7 +52,7 @@ Multi-table analysis is the first validation path. Procurement, SaaS operations,
 <a id="quick-start"></a>
 ## Quick start
 
-Python 3.10+ is required. Start with synthetic orders, line items, and refunds to expose inconsistent fields and duplicated amounts after joins. Standard library only; no model key or Lean installation is needed.
+Use Python 3.10+ to build a contract from three synthetic tables and legacy SQL, then check a result for every order. This example uses the supplied simulation decisions and only the standard library.
 
 ```bash
 git clone https://github.com/2sao7sao/Lean-4-Agent-Eval.git
@@ -60,14 +60,20 @@ cd Lean-4-Agent-Eval
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Use a new output directory to preserve each run's evidence.
-python examples/data_grounding/retail/demo.py --out reports/data-grounding
-python -m unittest tests.test_data_grounding_demo -v
+python -m lean_eval data-contract build \
+  --csv-dir examples/data_grounding/retail \
+  --legacy-sql examples/data_grounding/retail/legacy.sql \
+  --answers examples/data_grounding/retail/answers.json \
+  --out reports/retail-ready
+
+python -m lean_eval data-contract check \
+  --bundle reports/retail-ready \
+  --candidate examples/data_grounding/retail/expected.json
 ```
 
-Inspect `reports/data-grounding/report.md`, `comparison.json`, and `ontology.proposed.json`. Correct net amount: **CNY 160**. The faulty query joins two child relations directly and returns **CNY 230**. Python reads the raw CSV files and SQLite reads normalized tables; both match the separately authored reference.
+Open `reports/retail-ready/report.md`. Two lines and two refunds on order `0001` create four rows in the legacy join. Its **CNY 230** total differs from the recomputed **CNY 160**. The fixture explains this difference, so the contract is `READY` while the comparison remains `DIFFERENT`. The hand-calculated candidate passes. Checking `reports/retail-ready/legacy_result.json` instead returns `FAIL`.
 
-**12 fixture controls pass**, covering normal, boundary, invalid-input, metamorphic, and grader-counterexample cases. This is a fixed three-table experiment. General conversation, public benchmarks, real agents, and Lean multi-table proofs are not integrated; the existing FDE verifier is unchanged. See [assumptions and outputs](docs/13-data-grounded-evaluation.md#4-可运行的三表试点).
+**For new data**, omit `--answers` on the first run and choose a fresh output directory. Expect `NEEDS_REVIEW` (exit 2), proposed mappings and joins, questions, and an answer template. Review the business rules and rerun. Unexplained differences pause contract generation. See the [guide in Chinese](docs/14-data-contract.md) and the [inventory example](examples/data_grounding/inventory).
 
 <details>
 <summary><strong>Existing component: structured requirements and offline trace checks</strong></summary>
@@ -106,9 +112,9 @@ flowchart TD
   H --> I["Per-criterion verdicts + fixed-standard iteration"]
 ```
 
-**This is the target architecture, not an integrated implementation.** The new multi-table experiment runs separately. The existing FDE profiler reads a single CSV and its ontology uses a fixed `SalesRow` template. The new ontology proposal is not yet compatible with that compiler.
+**The data-contract path runs from selected tables through per-entity result checks.** It reads full snapshots and supports one parent, direct children, and integer metrics. Rules suggest fields and reviewers supply decisions in JSON. The separate sales FDE compiler still uses a single-table template. Multi-table contracts have no integration with that compiler, real agent traces, or Lean proofs yet.
 
-There are two existing entry points. `python -m lean_eval` handles generic task/trace evaluation and structured-requirement formalization. `python scripts/leval.py` handles the sales specification, fidelity gates, contract review, local runner, and proof attachment. The sales demo starts from an already-confirmed request fixture; it does not obtain that confirmation through an open-ended conversation.
+Other workflows include generic task/trace evaluation and structured formalization via `python -m lean_eval`, and sales-specific specification review, execution, and proof attachment via `python scripts/leval.py`.
 
 The sales compiler is a domain template, not a general compiler for arbitrary specification expressions. Model output is a proposal, and a correction must be applied and checked again before it can establish an improvement.
 
@@ -117,7 +123,7 @@ The sales compiler is a domain template, not a general compiler for arbitrary sp
 
 | Evaluation layer | Scenario or candidate benchmark | Status |
 | --- | --- | --- |
-| Multi-table alignment and extraction | Retail; planned inventory, subscription, and ticket scenarios | Retail synthetic experiment runs; other domains are planned. |
+| Multi-table alignment and extraction | Net sales, inbound inventory, and team ticket time | Runnable retail and inventory CSV examples plus a synthetic SQLite regression for support tickets. |
 | Discovering related tables | [LakeBench](https://github.com/BIT-DataLab/LakeBench) | Researched; a labelled subset remains to be selected. |
 | Database queries and business context | [BIRD](https://bird-bench.github.io/) / [LiveSQLBench](https://livesqlbench.ai/) | Researched; local SQLite subsets are initial candidates. |
 | Complex SQL workflows | [Spider 2.0](https://spider2-sql.github.io/) | Researched; task versions and environments remain to be pinned. |
@@ -172,12 +178,12 @@ This is an optional network call. The 2026-12-11 review did not call a provider 
 <a id="current-evidence"></a>
 ## Current evidence
 
-Locally rechecked on **2026-12-11**, Python 3.12.6 and Lean 4.35.0. The full test suite was rerun after adding the three-table experiment. Other FDE audit results refer to **[`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)**; that implementation is unchanged. No provider calls were made.
+Local regression ran on **2026-12-12** with Python 3.12.6 and Lean 4.35.0. The earlier FDE audit refers to [`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f). No model API was called.
 
 | Check | Observed result | What it establishes |
 | --- | --- | --- |
-| `python -m unittest discover -s tests -t . -v` | **132 tests passed**, no skips | Seven new multi-table regression tests plus the existing deterministic adapter and Lean tests. |
-| New three-table experiment | **12 controls passed**; correct CNY 160 vs. faulty SQL CNY 230 | Manual reference, raw-CSV Python calculation, and normalized-table SQL agree under the fixture's assumptions. |
+| `python -m unittest discover -s tests -t . -v` | **144 tests passed**, no skips | Includes 12 new contract tests, the earlier three-table experiment, and existing FDE / Lean regressions. |
+| Data and evaluation contracts | Retail net CNY 160, wrong CNY 230 rejected. Closing inventory 57 pieces, including items with no receipts. | Both simulations match independent manual answers. A separate SQLite ticket test retains teams with zero minutes. |
 | Legacy structured-requirement fixture | `VALID`; good accepted, bad rejected; mutation kill rate `1.0` | Behavior on the supplied specification fixtures. |
 | Sales adapter and runtime verifier | Process exit `0`; actual analysis/PPTX collected; baseline verdict `pass` | The normal local file-delivery path runs. |
 | Standalone Python↔SQL differential check | **100,000 cases**, zero mismatches | Agreement within the deterministic random generator; separate from Fidelity G8's random-test wiring issue. |
@@ -201,7 +207,7 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 | Priority | Next acceptance target |
 | --- | --- |
 | **1 · Make the checker trustworthy** | Reject missing groups, stale evidence, unknown checks and mismatched contracts; audit theorem dependencies; reject unsupported specification changes. Keep each discovered false accept as a regression. |
-| **2 · Establish the data contract** | Turn the three-table experiment into a CSV/SQLite module: sampling, field mappings, join contracts, existing-SQL reconciliation, and sourced ontology elements. |
+| **2 · Extend data contracts** | Add entity-based sampling, composite keys, and period attribution while preserving reconciliation and review. |
 | **3 · Generate criteria through conversation** | Use requirements, data dictionaries, and existing SQL to ask material clarification questions; generate checks, independent references, and counterexamples once semantics are confirmed. |
 | **4 · Validate across domains and actual agents** | Pin public benchmark subsets, add inventory/subscription/support scenarios, independently collect tool traces, and check real deliverables and PPT rendering. |
 | **5 · Iterate against fixed standards** | Apply real changes and rerun; separate data, semantic, agent, and evaluator failures, and measure improvement on held-out tasks. |
@@ -212,7 +218,7 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 | Resource | Purpose |
 | --- | --- |
 | [Data-grounded architecture (Chinese)](docs/13-data-grounded-evaluation.md) | Multi-table access, alignment and validation, business ontology, formal boundaries, and cross-domain experiments. |
-| [Runnable three-table experiment](examples/data_grounding/retail) | Synthetic CSV files, explicit data contract, faulty/reference SQL, independent answers, and runner. |
+| [Data contract guide (Chinese)](docs/14-data-contract.md) · [Retail](examples/data_grounding/retail) · [Inventory](examples/data_grounding/inventory) | Generate a decision template, review differences, and check keyed JSON results. |
 | [Formalization pipeline](docs/08-formalization-pipeline.md) | Structured requirements, executable checks, counterexamples and certificates. |
 | [FDE design](docs/11-ai-fde-lean-agent.md) | Task modeling, formalization and iteration design; distinguish plans from implemented paths. |
 | [Implementation walkthrough](docs/12-fde-spec-implementation.html) | Generated HTML explanation; evidence reflects the run that generated it. |
