@@ -50,7 +50,7 @@ def load(path):
     return module
 
 
-def delivery(root):
+def delivery(root, *, extra_probe=False):
     evaluator = load(root / "tests/evaluator.py")
     filename = evaluator.PLAN_FILE
     with (root / "tests/best_solution" / filename).open(encoding="utf-8-sig") as f:
@@ -59,6 +59,9 @@ def delivery(root):
         "reference": rows, "reordered": rows[::-1], "missing": rows[:-1],
         "duplicate": rows + rows[:1], "blank_group": [[rows[0][0], ""]] + rows[1:],
     }
+    if extra_probe:
+        new_id = max(row[0] for row in rows) + "_extra"
+        variants["extra_id"] = rows + [[new_id, rows[0][1]]]
     results = {}
     with tempfile.TemporaryDirectory() as tmp:
         for name, candidate in variants.items():
@@ -67,7 +70,11 @@ def delivery(root):
             r = evaluator.evaluate(tmp, str(root / "data"))
             if "exception" in r["error_info"] or r["validity_score"] not in (0, 1):
                 raise RuntimeError(f"FDE-Bench evaluator failed on {name}")
-            results[name] = {"valid": int(r["validity_score"]), "quality": r["quality_score"]}
+            score = {"valid": int(r["validity_score"]), "quality": r["quality_score"]}
+            if name == "extra_id":
+                print("Separate probe, outside the frozen panel:", name, score, file=sys.stderr)
+            else:
+                results[name] = score
     return results
 
 
@@ -129,15 +136,16 @@ def knowledge(root):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--fetch", action="store_true", help="download missing inputs into the cache")
+    p.add_argument("--extra-probe", action="store_true", help="also test an additional file ID outside the frozen panel")
     p.add_argument("--cache", type=Path, default=HERE.parent / "reports/benchmark-cache")
     p.add_argument("--out", type=Path, help="new panel for review, otherwise check the committed panel")
     args = p.parse_args()
     manifest = (HERE / "sources.json").read_bytes()
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
+        root = Path(tmp) / "verified"
         prepare(json.loads(manifest), args.cache, root, args.fetch)
         panel = {"sources_sha256": digest(manifest),
-                 "fde-bench": delivery(root / "fde-bench"),
+                 "fde-bench": delivery(root / "fde-bench", extra_probe=args.extra_probe),
                  "fde-gym": booking(root / "fde-gym"),
                  "workarena": knowledge(root / "workarena")}
     if args.out:

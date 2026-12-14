@@ -1,0 +1,32 @@
+{
+  "0001": {
+    "gross_minor": 4101,
+    "net_minor": 1,
+    "refund_minor": 4100
+  },
+  "0007": {
+    "gross_minor": 19875,
+    "net_minor": 17425,
+    "refund_minor": 2450
+  },
+  "0070": {
+    "gross_minor": 10201,
+    "net_minor": 0,
+    "refund_minor": 10201
+  },
+  "0303": {
+    "gross_minor": 3100,
+    "net_minor": 3099,
+    "refund_minor": 1
+  },
+  "070": {
+    "gross_minor": 10888,
+    "net_minor": 10888,
+    "refund_minor": 0
+  },
+  "7": {
+    "gross_minor": 4991,
+    "net_minor": 4991,
+    "refund_minor": 0
+  }
+}

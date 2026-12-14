@@ -208,6 +208,12 @@ def add_command(sub):
     probe.add_argument("--out", required=True, type=Path, help="新建独立实验目录")
     probe.add_argument("--limit", type=int, default=12, help="最多尝试的变体数，1–100")
     probe.add_argument("--expect-hash", help="来自可信记录的合同摘要")
+    deliver = actions.add_parser("deliver", help="对严格合同生成评估集、复测旧查询、构建并验收独立工具")
+    deliver.add_argument("--bundle", required=True, type=Path, help="已确认的 --lean 合同目录")
+    deliver.add_argument("--csv-dir", required=True, type=Path)
+    deliver.add_argument("--legacy-sql", required=True, type=Path)
+    deliver.add_argument("--out", required=True, type=Path, help="新目录，验收通过才写入 solution/")
+    deliver.add_argument("--expect-hash", help="外部保留的合同摘要")
     chat = actions.add_parser("chat", help="由目标、数据和简短问答起草并核验合同")
     _source_args(chat)
     chat.add_argument("--lean", action="store_true", help="确认后使用 Lean 严格合同，恢复会话时自动沿用")
@@ -231,7 +237,11 @@ def command(args):
         if args.data_action in ("chat", "resume"):
             from .chat import run_chat
             return run_chat(args)
-        if args.data_action == "probe":
+        if args.data_action == "deliver":
+            from .delivery import deliver
+            result = deliver(args.bundle, args.csv_dir, args.legacy_sql, args.out, args.expect_hash)
+            code = {"DELIVERED": 0, "BLOCKED": 2, "ERROR": 1}[result["status"]]
+        elif args.data_action == "probe":
             from .probe import probe
             result = probe(args.bundle, args.csv_dir, args.legacy_sql, args.out, args.limit, args.expect_hash)
             code = {"NO_COUNTEREXAMPLE": 0, "BASELINE_DIFFERS": 2, "COUNTEREXAMPLE": 2,

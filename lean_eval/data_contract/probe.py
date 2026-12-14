@@ -25,7 +25,7 @@ def _split(value):
         return format(half, "f"), format(amount - half, "f")
 
 
-def _variants(tables, plan):
+def _variants(tables, plan, *, representatives=False):
     root = plan["root"]
     parent = plan["tables"][root]
     keys = {r[parent["key"]] for r in tables[root].rows if included(r, parent)}
@@ -61,6 +61,8 @@ def _variants(tables, plan):
                 rows = [r for r in table.rows if r[link] != key or not included(r, rule)]
                 yield ({"kind": "drop_optional_group", "table": name, "parent": key},
                        {**tables, name: replace(table, rows=rows)})
+            if representatives:
+                break
 
 
 def _evaluate(tables, plan, factors, result_key, sql):

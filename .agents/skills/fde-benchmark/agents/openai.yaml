@@ -1,0 +1,4 @@
+interface:
+  display_name: "FDE Benchmark"
+  short_description: "从业务需求设计可复查的 FDE 评估集，区分澄清、交付和实际收益"
+  default_prompt: "Use $fde-benchmark to turn this business request into a testable FDE benchmark with independent evidence and a delivery decision."

@@ -4,6 +4,38 @@
 
 Results refer to the revisions and environments listed below. Run commands from the repository root.
 
+<a id="delivery"></a>
+## From a customer decision to a runnable handoff
+
+2026-12-14 · [Pilot](../benchmarks/fde_pilot.py) · [Benchmark skill](../.agents/skills/fde-benchmark/SKILL.md) · [Walkthrough (中文)](18-fde-delivery.zh.md)
+
+Python 3.12.6 and Lean 4.35.0. Run `python3 -m benchmarks.fde_pilot --out reports/pilot`. Synthetic customer replies drove the actual dialogue engine, Lean checks and subprocess runs. Missing refund attribution paused for clarification. A request for yesterday's figures without a date column was unsupported. Neither produced a contract.
+
+| Trial | Decision on development cases | Legacy correct | Delivered correct | Duplicate key | Fresh result |
+| --- | --- | ---: | ---: | --- | ---: |
+| Order net sales | Aggregate by entity | 1/6 | 6/6 | Rejected, no file | ¥160 |
+| 12 pieces per box | Keep SQL | 5/5 | 5/5 | Rejected, no file | 57 pieces |
+| 24 pieces per box | Rebuild with confirmed conversion | 1/5 | 5/5 | Rejected, no file | 93 pieces |
+
+Each valid batch requires exact rows. The separate rejection control brings the required receipt counts to 7, 6 and 6. Only development failures can trigger a single rebuild. The [Lean release predicate](../formal/Lean4AgentEval/Delivery.lean) checks complete, ordered receipts bound to the test plan and executable. Evidence collection remains a runtime responsibility. These related synthetic cases do not establish live business impact or generalization.
+
+After the retail build, a separate AI tester received headers and the business rule, sealed a [hand-calculated batch](../examples/fde_benchmark/retail-transfer/manifest.json) and ran the frozen program once. All 18 integer amounts on six paid orders agreed, one cancelled order was excluded, and net sales were ¥364.04. That single batch is now a public regression case. The pilot reruns it with Lean. There was no OS-level isolation or production deployment.
+
+An independent skill trial produced a [six-case reminder draft](../examples/fde_benchmark/reminder/card.json) from headers alone. No real assistant ran. The design checker caught missing references but accepted a semantically inverted target. A fresh replay of the three upstream slices matched the panel. FDE-Bench 040 also accepted an extra ID at quality 1 in a separate probe. Local checks now exercise extra keys and swapped rows with identical totals.
+
+<a id="next-batch"></a>
+## Can yesterday’s answer survive a new batch?
+
+2026-12-13 · [Product direction (中文)](journey/05-the-next-batch.md) · [Synthetic refunds](../examples/data_grounding/retail/refunds.csv) · [Regression test](../tests/test_data_contract.py)
+
+Only the ¥5 refund R3 on order 0004 changed from pending to successful. The previous review triggered `NEEDS_REVIEW` before computation. After simulated snapshot review, the old query returned ¥225 and the independent calculation returned ¥155. Order 0001 still accounted for the entire ¥70 gap. Following simulated review of that difference, the new contract rejected yesterday’s ¥160 breakdown and accepted today's hand-calculated ¥155 breakdown. The business rules stayed fixed.
+
+```bash
+python3 -m unittest tests.test_data_contract.DataContractTest.test_settled_refund_requires_fresh_evidence
+```
+
+This exercises the Python and SQLite review path. The test supplies both decisions and the candidate values. Building an agent and running a daily job remain open. Separately, `make verify` passed 197 tests, the sales Lean proof and its axiom audit.
+
 <a id="iteration"></a>
 ## What changed between releases?
 

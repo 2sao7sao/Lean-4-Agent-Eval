@@ -8,7 +8,11 @@
   <a href="#build-together"><strong>一起长期共建</strong></a>
 </p>
 
-**Lean-4-Agent-Eval** 把业务要求变成可以执行的 Agent 验收测试。给它几张表和旧 SQL，一起说清楚怎么算，再回到原始记录，逐笔检查答案。
+**“我只有几张表，能帮我做个每天核对销售净额的 Agent 吗？”**
+
+这是 **Lean-4-Agent-Eval** 想接下的工作。我们的目标是做一名自动化的现场交付工程师（AI FDE）。你带来业务问题，它负责问清规则、构建 Agent、检查交付、修复问题，再把能持续运行的 Agent 交给你。[为什么我们要看第二天的结果？](docs/journey/05-the-next-batch.md)
+
+**今天可以带走一个会算账的程序。** 给定业务口径和几张 CSV，系统先考旧 SQL。答对了就保留，有错就按确认过的规则重建一次。Lean 复核明细和交付回执，通过后生成独立运行的 `solve.py`。[查看完整交付实验](#delivery) · [一起读三个基准](docs/17-benchmark-walkthrough.zh.md) · [用 Skill 出题](.agents/skills/fde-benchmark/SKILL.md)
 
 > AI 算出的销售净额是 **230 元**，公司的老报表也是 **230 元**。你会让它通过吗？
 
@@ -37,6 +41,28 @@
 **如果老报表碰巧算对了呢？** 100 元商品退了 30 元，旧 SQL 算出 70 元。把商品拆成两行，它改口说 40 元。换成拆退款，它又说 170 元。[亲手给旧 SQL 换几道题](docs/14-data-contract.md#strict-and-probe)。
 
 **Lean 参与哪一步？** 在 `data-contract build` 或 `chat` 后加 `--lean`，[Lean 检查器](formal/Lean4AgentEval/DataContract.lean)会核对完整的整数明细和约定的加减公式。合同生成后，验收时自动要求再次运行 Lean。哪些记录该算、退款归哪个月，仍需人来确认。
+
+<a id="delivery"></a>
+
+## 把下一批数据交给它
+
+同一张入库表，客户说每箱 12 件时，旧查询算出 57 件。客户改说每箱 24 件，旧查询仍算 57 件。要证明系统真的听懂了，得把新程序拿出来再跑一次。
+
+| 模拟需求 | 开发集后的动作 | 旧查询答对批次 | 交付程序答对批次 | 重新运行结果 |
+| --- | --- | ---: | ---: | ---: |
+| 按订单扣除成功退款 | 分别汇总商品和退款 | 1/6 | 6/6 | 160 元 |
+| 每箱 12 件 | 保留原 SQL | 5/5 | 5/5 | 57 件 |
+| 每箱 24 件 | 按新口径重建 | 1/5 | 5/5 | 93 件 |
+
+在源码根目录使用 Python 3.10+ 和[固定版本的 Lean](formal/lean-toolchain)。不用模型密钥。
+
+```bash
+python3 -m benchmarks.fde_pilot --out reports/pilot
+python3 -I reports/pilot/retail/run/solution/solve.py \
+  --csv-dir examples/data_grounding/retail --out reports/today.json
+```
+
+以上是两种业务里的合成批次。每项另测一次重复主键，必须拒绝且不留结果文件。题目来自相同样本，不能当成独立盲测。重复运行请用新目录。[查看口径、失败条件和适用范围](docs/18-fde-delivery.zh.md)
 
 <a id="quick-start"></a>
 
@@ -101,7 +127,7 @@ make verify
 
 </details>
 
-**项目手记** · [同一笔订单，怎么能算出 40、70 和 170 元？](docs/journey/03-one-order-three-answers.md) · [项目现状和下一次盲测](docs/16-assessment.zh.md)
+**项目手记** · [改一个数字，程序会跟着变吗？](docs/journey/06-one-box.md) · [今天算对了，明天谁来算？](docs/journey/05-the-next-batch.md)
 
 <a id="build-together"></a>
 

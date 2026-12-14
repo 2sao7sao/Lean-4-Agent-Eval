@@ -135,6 +135,39 @@ class DataContractTest(unittest.TestCase):
                 self.assertEqual(result["status"], "NEEDS_REVIEW")
                 self.assertEqual(result["diff"], "NOT_COMPUTED")
 
+    def test_settled_refund_requires_fresh_evidence(self):
+        """Same business rule, new snapshot. Yesterday's answer must fail today."""
+        plan = load(self.retail / "answers.json")
+        day1, first = self.run_build(self.retail, plan)
+        yesterday = self.retail / "expected.json"
+        self.assertEqual(check(first, yesterday, day1["contract_hash"])["verdict"], "PASS")
+
+        source = shutil.copytree(self.retail, self.base / "settled")
+        refunds = source / "refunds.csv"
+        refunds.write_text(refunds.read_text().replace("R3,0004,500,pending", "R3,0004,500,succeeded"))
+        stale, draft = self.run_build(source, plan)
+        self.assertEqual(stale["status"], "NEEDS_REVIEW")
+        self.assertEqual(stale["diff"], "NOT_COMPUTED")
+
+        # Simulate two review decisions on synthetic data only.
+        plan["snapshot_id"] = load(draft / "manifest.json")["snapshot_id"]
+        result, review = self.run_build(source, plan)
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        diff = load(review / "diff.json")
+        self.assertEqual(diff["reference_totals"]["net_minor"], 15500)
+        self.assertEqual(diff["legacy_totals"]["net_minor"], 22500)
+        self.assertEqual({row["key"] for row in diff["changes"]}, {"0001"})
+        updated = load(review / "answers.template.json")
+        updated["difference_review"]["reason"] = "模拟复核：0001 仍多计 70 元，0004 的 5 元退款已成功。"
+        day2, second = self.run_build(source, updated)
+        self.assertEqual(day2["status"], "READY")
+        self.assertNotEqual(day1["contract_hash"], day2["contract_hash"])
+        self.assertEqual(check(second, yesterday, day2["contract_hash"])["verdict"], "FAIL")
+        rows = load(yesterday)
+        rows["0004"].update(refund_minor=500, net_minor=3500)
+        today = write_json(self.base / "today.json", rows)
+        self.assertEqual(check(second, today, day2["contract_hash"])["verdict"], "PASS")
+
     def test_invalid_data_blocks_after_snapshot_review(self):
         for n, (name, replacement, expected) in enumerate([
             ("orders", ("0002,", "0001,"), "主键重复"),

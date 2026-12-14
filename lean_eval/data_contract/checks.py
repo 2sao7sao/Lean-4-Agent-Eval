@@ -91,6 +91,14 @@ def controls(expected):
     del candidate[key]
     results = {"valid": compare(expected, expected)["match"],
                "missing_group": not compare(expected, candidate)["match"]}
+    extra = "__outside__"
+    while extra in expected:
+        extra += "_"
+    results["extra_group"] = not compare(expected, {**expected, extra: expected[key]})["match"]
+    other = next((k for k, row in expected.items() if row != expected[key]), None)
+    if other is not None:
+        swapped = {**expected, key: expected[other], other: expected[key]}
+        results["same_total_wrong_rows"] = not compare(expected, swapped)["match"]
     candidate[key] = expected[key].copy()
     del candidate[key][next(iter(expected[key]))]
     results["missing_field"] = not compare(expected, candidate)["match"]

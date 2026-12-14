@@ -62,5 +62,17 @@ jobs:
       - name: Lake build, Python regression tests and domain proof
         run: make verify
 
+      - name: Replay FDE decisions and run delivered tools
+        run: python -m benchmarks.fde_pilot --out reports/fde-pilot
+
+      - name: Save the synthetic pilot and its standalone tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: fde-pilot-${{ github.sha }}
+          path: |
+            reports/fde-pilot/pilot.json
+            reports/fde-pilot/report.md
+            reports/fde-pilot/*/run/
+
       - name: End-to-end smoke (Spec v0.1 + M3 + v0.2 dynamic loop)
         run: bash scripts/run_fde_v02_demo.sh

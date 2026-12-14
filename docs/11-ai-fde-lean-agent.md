@@ -1,5 +1,7 @@
 # AI FDE × Lean：从业务需求到可自迭代验证闭环
 
+> 2026-12-14 · [产品定位](journey/05-the-next-batch.md)与[首个可运行的方案交付实验](18-fde-delivery.zh.md)。用户可以从业务问题出发，无需自备 Agent。解决方案可以是工具、工作流或 Agent。多表整数任务已能按确认的规则生成独立程序，销售 PPT 运行器仍需要传入业务脚本。
+
 > 2026-12-11 方向补充：涉及业务数据的任务，先完成取样、多表字段统一、关联验证和原 SQL 对账，再构造本体。最新前置架构与可运行实验见[数据先行的 Agent 自动化评估](13-data-grounded-evaluation.md)。本文中的具体业务夹具不限定项目适用范围。
 
 > Spec v0.1 的工程实现与 HTML 说明见 [docs/12-fde-spec-implementation.html](12-fde-spec-implementation.html)（IR / DSL / G1–G9 / 合同冻结 / ProposalGate / Verdict v2）。

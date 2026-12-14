@@ -1,0 +1,14 @@
+{
+  "sealed_utc": "2026-12-14T08:35:15.624784+00:00",
+  "algorithm": "SHA-256",
+  "files": {
+    "batch/lines.csv": "9920ae5c3a9bc72458bdcad02f505bec9e5f413995e1d4ccba1312026d55993c",
+    "batch/orders.csv": "04ba3595abea8b3ac5960a36752217b16221739831a56e109ec757bbac226134",
+    "batch/refunds.csv": "cf6fa0d6872411dd03c26ce728fa3c4bf5e8ae5bf68bd56d5bdc4d749aac132f",
+    "expected.json": "a1095a8bad3e9f992a7100d6c0d7fefb2ed1200a0037d1ec66ef0a5e0327ba64",
+    "design.md": "4794e63a2d3e40a765ab3f97839e0eb4fe89a8d3d204e4edfff7690cf49fcad0"
+  },
+  "candidate_sha256": "00c7772d48ae857425cb1d8d7d5adec9bd8b3373fc1e253724b32c72fff8938f",
+  "candidate_source": "reports/pilot-a/retail/run/solution/solve.py",
+  "plan": "one fixed batch, one execution, order keys and all amounts exact, integer fen"
+}

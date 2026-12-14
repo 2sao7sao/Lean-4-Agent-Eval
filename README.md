@@ -8,7 +8,11 @@
   <a href="#build-together"><strong>Build with me</strong></a>
 </p>
 
-**Lean-4-Agent-Eval** turns business rules into tests for AI agents. Give it the tables and the old SQL. It helps you agree on what counts, then checks each answer against the records.
+**“I have three tables. Can you build me an agent that checks net sales every day?”**
+
+That’s the job we want **Lean-4-Agent-Eval** to take on as an AI forward deployed engineer (FDE). You bring the business problem. The system clarifies the rules, builds an agent, checks its work, fixes mistakes and hands over an agent you can run again.
+
+**Today you can take home a working program.** On supported CSV tasks the system tests the existing SQL, keeps it when it works and otherwise rebuilds once from reviewed business rules. Lean checks the integer rows and release receipts. [Run the pilot](#delivery) · [Design an FDE benchmark](.agents/skills/fde-benchmark/SKILL.md) · [Read three upstream checkers (中文)](docs/17-benchmark-walkthrough.zh.md)
 
 > Your agent reports **¥230** in net sales. The company dashboard says **¥230** too. Would you pass it?
 
@@ -35,6 +39,28 @@ That one extra ¥70 explains the entire gap. [Check the other orders by hand.](e
 **What happens when the old SQL gets lucky?** On a single ¥100 sale with a ¥30 refund it reports ¥70. Split the sale across two rows and the same query reports ¥40. Split the refund instead and it reports ¥170. [Try the counterexample search](docs/experiment-log.md#current-evidence).
 
 **Where Lean fits.** Add `--lean` to `data-contract build` or `chat` to require the [Lean checker](formal/Lean4AgentEval/DataContract.lean). It checks complete integer rows and declared addition or subtraction rules. The contract then requires Lean on every valid submission. People still choose which records and business rules apply.
+
+<a id="delivery"></a>
+
+## Run the delivered program
+
+Same stock records, one changed answer. At 12 pieces per box the old query is right. At 24 it still returns 57. Did the system use the answer it just asked for?
+
+| Simulated request | Decision after development cases | Legacy batches correct | Delivered batches correct | Fresh run |
+| --- | --- | ---: | ---: | ---: |
+| Net sales after successful refunds | Group each child table separately | 1/6 | 6/6 | ¥160 |
+| 12 pieces per box | Retain the old query | 5/5 | 5/5 | 57 pieces |
+| 24 pieces per box | Rebuild with the revised conversion | 1/5 | 5/5 | 93 pieces |
+
+From a checkout with Python 3.10+ and [the pinned Lean toolchain](formal/lean-toolchain), use fresh output paths.
+
+```bash
+python3 -m benchmarks.fde_pilot --out reports/pilot
+python3 -I reports/pilot/retail/run/solution/solve.py \
+  --csv-dir examples/data_grounding/retail --out reports/today.json
+```
+
+The exported program needs only Python. Each scenario also has to reject a duplicate key without producing a file. Related synthetic batches do not establish generalization or real business gains. [Evidence and limits](docs/experiment-log.md#delivery).
 
 <a id="quick-start"></a>
 

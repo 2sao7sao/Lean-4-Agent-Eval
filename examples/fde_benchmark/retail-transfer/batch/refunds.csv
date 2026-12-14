@@ -1,0 +1,10 @@
+refund_id,order_no,refund_fen,refund_state
+R08,0007,1225,succeeded
+R01,0070,10001,succeeded
+R09,0001,500,succeeded
+R04,7,4991,pending
+R05,0007,12345,pending
+R06,0303,1,succeeded
+R02,0070,200,succeeded
+R03,0007,1225,succeeded
+R07,0001,3600,succeeded

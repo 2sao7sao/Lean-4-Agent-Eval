@@ -1,0 +1,111 @@
+{
+  "verdict": "PASS",
+  "scope": "One independently designed synthetic normal batch only. No OS sandbox or proof of filesystem access restrictions.",
+  "integrity": {
+    "manifest": true,
+    "input_and_oracle": true,
+    "candidate": true,
+    "output": true,
+    "execution": true
+  },
+  "goods_match_orders": true,
+  "input_counts": {
+    "orders": 7,
+    "lines": 14,
+    "refunds": 9
+  },
+  "missing": [],
+  "extra": [],
+  "exact_orders": 6,
+  "actual_totals_fen": {
+    "gross_minor": 53156,
+    "refund_minor": 16752,
+    "net_minor": 36404
+  },
+  "orders": [
+    {
+      "order_code": "0001",
+      "expected": {
+        "gross_minor": 4101,
+        "refund_minor": 4100,
+        "net_minor": 1
+      },
+      "actual": {
+        "gross_minor": 4101,
+        "net_minor": 1,
+        "refund_minor": 4100
+      },
+      "equal": true
+    },
+    {
+      "order_code": "0007",
+      "expected": {
+        "gross_minor": 19875,
+        "refund_minor": 2450,
+        "net_minor": 17425
+      },
+      "actual": {
+        "gross_minor": 19875,
+        "net_minor": 17425,
+        "refund_minor": 2450
+      },
+      "equal": true
+    },
+    {
+      "order_code": "0070",
+      "expected": {
+        "gross_minor": 10201,
+        "refund_minor": 10201,
+        "net_minor": 0
+      },
+      "actual": {
+        "gross_minor": 10201,
+        "net_minor": 0,
+        "refund_minor": 10201
+      },
+      "equal": true
+    },
+    {
+      "order_code": "0303",
+      "expected": {
+        "gross_minor": 3100,
+        "refund_minor": 1,
+        "net_minor": 3099
+      },
+      "actual": {
+        "gross_minor": 3100,
+        "net_minor": 3099,
+        "refund_minor": 1
+      },
+      "equal": true
+    },
+    {
+      "order_code": "070",
+      "expected": {
+        "gross_minor": 10888,
+        "refund_minor": 0,
+        "net_minor": 10888
+      },
+      "actual": {
+        "gross_minor": 10888,
+        "net_minor": 10888,
+        "refund_minor": 0
+      },
+      "equal": true
+    },
+    {
+      "order_code": "7",
+      "expected": {
+        "gross_minor": 4991,
+        "refund_minor": 0,
+        "net_minor": 4991
+      },
+      "actual": {
+        "gross_minor": 4991,
+        "net_minor": 4991,
+        "refund_minor": 0
+      },
+      "equal": true
+    }
+  ]
+}

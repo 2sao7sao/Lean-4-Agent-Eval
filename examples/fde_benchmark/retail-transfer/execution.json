@@ -1,0 +1,19 @@
+{
+  "started": "2026-12-14T08:35:28.136268+00:00",
+  "elapsed_seconds": 0.036631082999520004,
+  "command": [
+    "python3",
+    "-I",
+    "-S",
+    "solve.py",
+    "--csv-dir",
+    "../batch",
+    "--out",
+    "output.json"
+  ],
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "output_hash": "32ed0b4d88e3a3cce396fe7753a6553e4fdd4548eaea760ac33b739a568cfa61",
+  "manifest_sha256": "3f48f8580cf22cf67656856f20421b14df3e96e7d4ad89fe802ad027081f824c"
+}

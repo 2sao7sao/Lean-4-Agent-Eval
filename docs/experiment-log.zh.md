@@ -4,6 +4,38 @@
 
 以下记录保留了各次实验的运行环境和验证范围。命令均在仓库根目录运行。
 
+<a id="delivery"></a>
+## 从需求到交付，换一句回答会怎样？
+
+2026-12-14 · [执行说明](18-fde-delivery.zh.md) · [出题方法](../.agents/skills/fde-benchmark/SKILL.md) · [上游评分器共读](17-benchmark-walkthrough.zh.md) · [项目手记](journey/06-one-box.md)
+
+Python 3.12.6、Lean 4.35.0。`python3 -m benchmarks.fde_pilot --out reports/pilot` 用模拟客户和真实子进程跑三次交付。未说明退款归属时停在 `CLARIFY`，要求“昨天”但表里没有日期时返回 `UNSUPPORTED`。两种情况下都没有生成合同。
+
+| 任务 | 开发集后的选择 | 旧 SQL 正确批次 | 成品正确批次 | 重复主键处理 | 原数据重跑 |
+| --- | --- | ---: | ---: | --- | ---: |
+| 订单净额 | 按实体分别汇总 | 1/6 | 6/6 | 拒绝，无产物 | 160 元 |
+| 每箱 12 件 | 保留已审查询 | 5/5 | 5/5 | 拒绝，无产物 | 57 件 |
+| 每箱 24 件 | 按确认的单位重建 | 1/5 | 5/5 | 拒绝，无产物 | 93 件 |
+
+开发集决定是否修复，迁移题仅用于复评。每个有效批次要求全部明细正确。重复主键单列。三个交付分别有 7、6、6 张通过回执。[Lean 判定](../formal/Lean4AgentEval/Delivery.lean)核对题卡与程序摘要、计划和回执的对应关系。运行器负责判断输入、执行和产物。超时保留原查询成绩，也会阻断交付。未做系统级隔离、生产部署或真实收益评估。
+
+**另出一道题。** 零售程序冻结后，未参与构建的 AI 测试者只读表头及约定，自行设计一批订单，先[封存手算答案](../examples/fde_benchmark/retail-transfer/manifest.json)，再执行一次。7 笔含 1 笔取消，6 笔共 18 个整数金额[逐项一致](../examples/fde_benchmark/retail-transfer/result.json)，净额 364.04 元。它仍属同一业务类型的单批合成验证。公开后单列为回归题，重跑还会用 Lean 核对。
+
+**Skill 独立试用。** 另一次只提供报销提醒需求和表头，生成了[6 个场景和 5 条验收规则](../examples/fde_benchmark/reminder/card.json)。无业务确认或实际助手，执行为 0/6，结论待定。结构校验能拒绝不存在的检查项，无法识别业务上写反的预期。三个上游离线入口复跑汇总一致。另测 FDE-Bench 040 增加一个新 ID，文件有效性、质量仍为 1，未改旧基线。本项目因此增加了额外行与同总额错明细控制。
+
+<a id="next-batch"></a>
+## 业务规则相同，第二批数据能沿用昨天的答案吗？
+
+2026-12-13 · [项目定位](journey/05-the-next-batch.md) · [合成退款记录](../examples/data_grounding/retail/refunds.csv) · [回归测试](../tests/test_data_contract.py)
+
+只把订单 0004 的 500 分退款 R3 从待处理改为成功。旧快照的审查记录触发 `NEEDS_REVIEW`，计算暂停。模拟确认新快照后，旧 SQL 结果为 225 元，独立复算为 155 元。两者仍只在订单 0001 上相差 70 元。模拟确认差异后，新合同拒绝昨天的 160 元明细，接受今天手算的 155 元明细。金额单位、已付款筛选和成功退款规则保持不变。
+
+```bash
+python3 -m unittest tests.test_data_contract.DataContractTest.test_settled_refund_requires_fresh_evidence
+```
+
+本例验证 Python 和 SQLite 数据合同复核流程。测试代码模拟两次审查并提供候选明细。尚未自动生成业务 Agent，也没有运行真实的每日任务。另跑 `make verify`，197 项测试通过，销售领域 Lean 证明及公理审计通过。
+
 <a id="iteration"></a>
 ## 每次改版，哪些判断变了？
 

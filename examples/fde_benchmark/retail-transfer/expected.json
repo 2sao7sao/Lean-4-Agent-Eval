@@ -1,0 +1,8 @@
+{
+  "0007": {"gross_minor": 19875, "refund_minor": 2450, "net_minor": 17425},
+  "7":    {"gross_minor": 4991, "refund_minor": 0, "net_minor": 4991},
+  "0070": {"gross_minor": 10201, "refund_minor": 10201, "net_minor": 0},
+  "070":  {"gross_minor": 10888, "refund_minor": 0, "net_minor": 10888},
+  "0303": {"gross_minor": 3100, "refund_minor": 1, "net_minor": 3099},
+  "0001": {"gross_minor": 4101, "refund_minor": 4100, "net_minor": 1}
+}
