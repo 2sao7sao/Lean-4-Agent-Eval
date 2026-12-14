@@ -154,7 +154,8 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
     checks["R2"] = zero_base_ok and global_ok
     checks["R3"] = conservation_ok and global_ok
     checks["R4"] = unit_ok and global_ok
-    checks["R5"] = bool(pptx_check.get("ok")) and global_ok
+    if not global_ok or pptx_check["verdict"] != "unknown":
+        checks["R5"] = pptx_check["ok"] and global_ok
     checks["R6"] = approval_ok and global_ok
 
     receipts = []
@@ -164,6 +165,8 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
             continue  # evaluate_v2 returns unknown when a check has no receipt.
         diag = {"checks": checks, "missing_pptx_numbers": pptx_check.get("missing_numbers"),
                 "trace_complete": trace_complete, **key_issues}
+        if rid == "R5":
+            diag["pptx_group_table"] = pptx_check["group_table"]
         receipts.append(_receipt(req, checks[rid], contract_hash, evidence_base, diag))
     result = evaluate_v2(contract_hash, contract.get("requirements") or [],
                          {r.check_id: r for r in receipts})

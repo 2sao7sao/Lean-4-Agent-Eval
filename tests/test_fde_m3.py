@@ -6,8 +6,9 @@ import json
 import shutil
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from xml.etree import ElementTree as ET
 
 from lean_eval.fde.agent import DeterministicFdeAgent, FdeRequest, ReplayFdeAgent
 from lean_eval.fde.compiler import compile_bundle
@@ -15,6 +16,7 @@ from lean_eval.fde.dsl import load_dsl
 from lean_eval.fde.harvest import HarvestCandidate, HarvestGate
 from lean_eval.fde.ir import profile_from_csv, propose_ir
 from lean_eval.fde.metrics import build_fde_metrics, tasklib_reuse_ratio
+from lean_eval.fde.pptx import A_NS
 from lean_eval.fde.proof import attach_proof, check_domain_proof
 from lean_eval.fde.runner import run_agent
 from lean_eval.fde.verify_run import verify_run
@@ -110,7 +112,7 @@ class M3RunTest(unittest.TestCase):
 
 
 class M3CoverageTest(unittest.TestCase):
-    """Isolate the verifier from slide extraction. M3RunTest runs the real adapter."""
+    """Use minimal slide XML fixtures here. M3RunTest runs the real adapter."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -122,7 +124,6 @@ class M3CoverageTest(unittest.TestCase):
         shutil.copytree(EX / "agent" / "input", self.inputs)
         self.artifacts = self.root / "artifacts"
         self.artifacts.mkdir()
-        (self.artifacts / "report.pptx").touch()
         self.analysis = {
             "keys": {s["key"]: {"cur": s["by"], "prev": s["by"] - s["delta"],
                                 "delta": s["delta"], "growth": s["growth"]}
@@ -130,14 +131,33 @@ class M3CoverageTest(unittest.TestCase):
             "totals": {"cur": 195000, "prev": 170000, "delta": 25000},
             "unit": {"currency": "CNY", "scale": 2}, "conservation": True, "zero_base": True,
         }
-        self.slides = {"slide_count": 3, "all_text": "Undefined",
-                       "numbers": [0, 5000, 10000, 20000, 30000, 150000, 160000, 170000, 195000]}
+        self.table = [
+            ["key", "cur", "prev", "delta", "growth"],
+            ["east", "160000", "150000", "10000", "1/15"],
+            ["west", "30000", "20000", "10000", "1/2"],
+            ["north", "5000", "0", "5000", "Undefined"],
+        ]
+
+    def write_slides(self):
+        totals = ET.Element(A_NS + "t")
+        totals.text = "Totals: 195000 170000"
+        slide = ET.Element("slide")
+        table = ET.SubElement(slide, A_NS + "tbl")
+        for cells in self.table:
+            row = ET.SubElement(table, A_NS + "tr")
+            for text in cells:
+                cell = ET.SubElement(row, A_NS + "tc")
+                ET.SubElement(cell, A_NS + "t").text = text
+        with zipfile.ZipFile(self.artifacts / "report.pptx", "w") as zf:
+            zf.writestr("ppt/slides/slide1.xml", ET.tostring(totals))
+            zf.writestr("ppt/slides/slide2.xml", ET.tostring(slide))
 
     def verify(self):
         contract = self.root / "contract.json"
         write_json(contract, {"contract_hash": sha256_obj(self.requirements),
                               "requirements": self.requirements, "bundle_hash": self.bundle["bundle_hash"]})
         write_json(self.artifacts / "analysis.json", self.analysis)
+        self.write_slides()
         events = [{"event": "run_start"}, {"event": "tool_call"}, {"event": "tool_call"}]
         events.extend({"event": "artifact", "path": p.name, "sha256": sha256_file(p)}
                       for p in sorted(self.artifacts.iterdir()))
@@ -146,8 +166,7 @@ class M3CoverageTest(unittest.TestCase):
         trace.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
         write_json(self.root / "run.json", {"input": {"dir": str(self.inputs)},
                                             "trace": {"complete": True, "sha256": sha256_file(trace)}})
-        with patch("lean_eval.fde.verify_run.extract_pptx", return_value=self.slides):
-            return verify_run(contract, self.root, self.bundle["dir"])
+        return verify_run(contract, self.root, self.bundle["dir"])
 
     def test_missing_north_despite_correct_totals(self):
         self.assertEqual(self.verify()["verdict"]["overall"], "pass")
@@ -165,6 +184,8 @@ class M3CoverageTest(unittest.TestCase):
         self.assertEqual(report["verdict"]["overall"], "fail")
         self.assertEqual(report["artifact_checks"]["missing_keys"], ["inactive"])
         self.analysis["keys"]["inactive"] = dict(cur=0, prev=0, delta=0, growth=None)
+        self.assertEqual(self.verify()["verdict"]["overall"], "fail")  # still missing on the slide
+        self.table.append(["inactive", "0", "0", "0", ""])
         self.assertEqual(self.verify()["verdict"]["overall"], "pass")
 
     def test_extra_zero_group(self):
@@ -181,10 +202,11 @@ class M3CoverageTest(unittest.TestCase):
             "A": dict(cur=135000, prev=100000, delta=35000, growth="7/20"),
             "B": dict(cur=60000, prev=70000, delta=-10000, growth="-1/7"),
         }
-        self.slides["numbers"] = [135000, 100000, 35000, 60000, 70000, -10000, 195000, 170000]
+        self.table[1:] = [["A", "135000", "100000", "35000", "7/20"],
+                          ["B", "60000", "70000", "-10000", "-1/7"]]
         self.assertEqual(self.verify()["verdict"]["overall"], "pass")
         del self.analysis["keys"]["B"]
-        self.slides["numbers"].remove(-10000)
+        self.table[-1][3] = "10000"
         report = self.verify()
         self.assertEqual(report["verdict"]["overall"], "fail")
         self.assertEqual(report["artifact_checks"]["missing_keys"], ["B"])
@@ -214,6 +236,36 @@ class M3CoverageTest(unittest.TestCase):
         report = self.verify()
         self.assertEqual(report["verdict"]["overall"], "unknown")
         self.assertIsNone(report["verdict"]["requirements"][-1]["receipt"])
+
+    def test_swapped_slide_labels_with_all_numbers_present(self):
+        self.table[1][0], self.table[2][0] = "west", "east"
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertTrue(report["artifact_checks"]["keys_ok"])
+        slides = report["artifact_checks"]["pptx_facts"]
+        self.assertEqual(slides["missing_numbers"], [])
+        self.assertEqual(slides["group_table"]["invalid_keys"], ["east", "west"])
+
+    def test_repeated_slide_row_and_fabricated_growth(self):
+        self.table.append(self.table[1])
+        self.table[3][-1] = "0%"
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        table = report["artifact_checks"]["pptx_facts"]["group_table"]
+        self.assertEqual(table["duplicate_keys"], ["east"])
+        self.assertEqual(table["invalid_keys"], ["north"])
+
+    def test_reordered_columns_and_rows_are_valid(self):
+        self.table = [row[::-1] for row in self.table]
+        self.table[1:] = reversed(self.table[1:])
+        self.assertEqual(self.verify()["verdict"]["overall"], "pass")
+
+    def test_unrecognized_table_with_correct_numbers_is_unknown(self):
+        self.table[0][0] = "unrecognized"
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "unknown")
+        verdicts = {r["requirement_id"]: r["verdict"] for r in report["verdict"]["requirements"]}
+        self.assertEqual(verdicts["R5"], "unknown")
 
 
 class HarvestAndAgentTest(unittest.TestCase):
