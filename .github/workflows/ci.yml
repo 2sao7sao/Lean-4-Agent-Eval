@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   test:
-    name: Python + Lean 4.35 + E2E
+    name: Python + Lean + E2E
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -27,15 +27,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install test dependency (real-agent PPTX output)
+      - name: Install project with PPTX support
         run: |
           python -m pip install --upgrade pip
-          python -m pip install python-pptx
+          python -m pip install -e '.[pptx]'
+          lean-eval --version
 
-      - name: Install Lean 4.35.0 via elan
+      - name: Install pinned Lean toolchain via elan
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain leanprover/lean4:v4.35.0
+            | sh -s -- -y --default-toolchain "$(cat formal/lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Toolchain versions
@@ -43,17 +44,8 @@ jobs:
           python --version
           lean --version
 
-      - name: Python regression tests
-        env:
-          LEAN_PATH: ${{ github.workspace }}/formal
-        run: python -m unittest discover -s tests -t . -v
-
-      - name: TaskLib + Domain T3 proof check
-        env:
-          LEAN_PATH: ${{ github.workspace }}/formal
-        run: python scripts/leval.py proof check --domain formal/Lean4AgentEval/Domain/Sales.lean --out build/ci-proof.json
+      - name: Lake build, Python regression tests and domain proof
+        run: make verify
 
       - name: End-to-end smoke (Spec v0.1 + M3 + v0.2 dynamic loop)
-        env:
-          LEAN_PATH: ${{ github.workspace }}/formal
         run: bash scripts/run_fde_v02_demo.sh

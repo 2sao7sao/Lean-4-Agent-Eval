@@ -49,11 +49,7 @@ PY
 echo
 echo "== 3. TaskLib 编译检查 =="
 export PATH="$HOME/.elan/bin:$PATH"
-cd formal
-LEAN_PATH=$PWD lean -o TaskLib/Core/Provenance.olean TaskLib/Core/Provenance.lean 2>&1 | tail -2
-LEAN_PATH=$PWD lean -o TaskLib/Core/GuardedFSM.olean TaskLib/Core/GuardedFSM.lean 2>&1 | tail -2
-LEAN_PATH=$PWD lean -o TaskLib/Algebra/Conservation.olean TaskLib/Algebra/Conservation.lean 2>&1 | tail -2
-cd ..
+(cd formal && lake build TaskLib)
 
 echo
 echo "== 4. 生成 HTML（含 v0.2 结果） =="

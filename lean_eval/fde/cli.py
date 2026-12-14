@@ -187,7 +187,7 @@ def cmd_verify(args: Any) -> int:
 
 def cmd_run_agent(args: Any) -> int:
     run = run_agent(args.input, args.agent, args.out, timeout_sec=args.timeout,
-                    agent_python=args.agent_python)
+                    agent_python=args.agent_python, contract_path=args.contract)
     print("run: " + str(Path(args.out) / "run.json"))
     print("exit_code: " + str(run.get("exit_code")) + " · trace complete: " + str(run.get("trace", {}).get("complete"))
           + " · events " + str(run.get("trace", {}).get("events")))
@@ -204,9 +204,11 @@ def cmd_verify_run(args: Any) -> int:
     for row in report.get("verdict", {}).get("requirements") or []:
         print("  " + str(row.get("requirement_id")) + ": " + str(row.get("verdict")))
     model = report.get("model_evidence") or {}
-    print("runtime tier: T2 · model evidence tier: " + str(model.get("tier"))
+    print("runtime tier: " + report["tier_summary"]["runtime"] + " · model evidence tier: " + str(model.get("tier"))
           + " · T3 theorems: " + ", ".join(model.get("theorems") or []))
     print("trace complete: " + str((report.get("trace") or {}).get("complete")))
+    if report["evidence_issues"]:
+        print("evidence issues: " + ", ".join(report["evidence_issues"]))
     print("report: " + str(Path(args.out) / "verify_report.json") if args.out else "report: (not written)")
     return EXIT_OK if report.get("verdict", {}).get("overall") == "pass" else EXIT_BLOCKED
 
@@ -216,6 +218,8 @@ def cmd_proof_check(args: Any) -> int:
     print("domain proof: " + str(proof.get("status")) + " · tier " + str(proof.get("tier"))
           + " · compile " + str((proof.get("compile") or {}).get("ok")))
     print("theorems: " + ", ".join(proof.get("theorems") or []))
+    audit = proof["axiom_audit"]
+    print("axiom audit: " + ("pass" if audit["ok"] else json.dumps(audit, ensure_ascii=False)))
     if proof.get("forbidden_hits"):
         print("forbidden: " + ", ".join(proof["forbidden_hits"]), file=sys.stderr)
     return EXIT_OK if proof.get("status") == "proved" else EXIT_BLOCKED

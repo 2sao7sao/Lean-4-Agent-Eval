@@ -84,9 +84,15 @@ def _trace_events(path: Path) -> list[dict[str, Any]]:
 REQUIRED_EVENTS = ("run_start", "tool_call", "artifact", "run_end")
 
 
+def input_hashes(directory: Path) -> dict[str, str]:
+    return {p.relative_to(directory).as_posix(): _hash_file(p)
+            for p in sorted(directory.rglob("*")) if p.is_file()}
+
+
 def run_agent(input_dir: str | Path, agent: str | Path, out_dir: str | Path,
               timeout_sec: int = 120, agent_python: str | None = None,
-              cpu_seconds: int = 60, mem_mb: int = 1024) -> dict[str, Any]:
+              cpu_seconds: int = 60, mem_mb: int = 1024, *,
+              contract_path: str | Path | None = None) -> dict[str, Any]:
     input_dir = Path(input_dir).resolve()
     agent_path = Path(agent).resolve()
     out = Path(out_dir).resolve()
@@ -99,6 +105,8 @@ def run_agent(input_dir: str | Path, agent: str | Path, out_dir: str | Path,
     sandbox = Path(tempfile.mkdtemp(prefix="fde-run-", dir=str(out.parent)))
     try:
         shutil.copytree(input_dir, sandbox / "input")
+        files = input_hashes(sandbox / "input")
+        contract_sha256 = _hash_file(Path(contract_path)) if contract_path else None
         (sandbox / "out").mkdir()
         trace = sandbox / "trace.jsonl"
         cmd = [py, str(agent_path), "--input", str(sandbox / "input"),
@@ -142,7 +150,8 @@ def run_agent(input_dir: str | Path, agent: str | Path, out_dir: str | Path,
                 "python": py,
                 "command": cmd,
             },
-            "input": {"dir": str(input_dir), "files": {p.name: _hash_file(p) for p in sorted(input_dir.rglob("*")) if p.is_file()}},
+            "contract_sha256": contract_sha256,
+            "input": {"dir": str(input_dir), "files": files},
             "sandbox": {"dir": str(sandbox), "timeout_sec": timeout_sec,
                         "cpu_seconds": cpu_seconds, "mem_mb": mem_mb,
                         "network_isolation": "not_enforced（MVP 边界）"},

@@ -1,0 +1,10 @@
+name = "lean-4-agent-eval"
+defaultTargets = ["TaskLib", "Lean4AgentEval"]
+
+[[lean_lib]]
+name = "TaskLib"
+globs = ["TaskLib.+"]
+
+[[lean_lib]]
+name = "Lean4AgentEval"
+globs = ["Lean4AgentEval.+"]

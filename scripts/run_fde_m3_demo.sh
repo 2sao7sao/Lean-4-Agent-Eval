@@ -39,12 +39,7 @@ $LEVAL drt --bundle "$BASE/bundle" --n 100000 --out "$M3/drt.json"
 echo
 echo "== 6. Lean 编译检查（VerdictV2 / Refines / Domain.Sales） =="
 export PATH="$HOME/.elan/bin:$PATH"
-cd formal/Lean4AgentEval
-lean VerdictV2.lean 2>&1 | tail -3
-lean Refines.lean 2>&1 | tail -3
-cd Domain
-LEAN_PATH=$(cd ../.. && pwd) lean Sales.lean 2>&1 | tail -3
-cd ../../..
+(cd formal && lake build Lean4AgentEval)
 
 echo
 echo "== 7. 重新生成 HTML（包含 M3 结果） =="

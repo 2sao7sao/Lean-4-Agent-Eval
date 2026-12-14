@@ -10,6 +10,23 @@ inductive Verdict where
   | pass | fail | error | unknown
 deriving DecidableEq, Repr
 
+/-- An empty requirement list cannot pass. Any confirmed failure dominates. -/
+def aggregateVerdicts (vs : List Verdict) : Verdict :=
+  if vs.isEmpty then .unknown
+  else if .fail ∈ vs then .fail
+  else if .error ∈ vs then .error
+  else if .unknown ∈ vs then .unknown
+  else .pass
+
+theorem pass_requires_nonempty {vs : List Verdict} (h : aggregateVerdicts vs = .pass) :
+    vs ≠ [] := by
+  intro eq
+  simp [eq, aggregateVerdicts] at h
+
+theorem any_failure_blocks {vs : List Verdict} (h : .fail ∈ vs) :
+    aggregateVerdicts vs = .fail := by
+  cases vs <;> simp_all [aggregateVerdicts]
+
 inductive Tier where
   | t0 | t1 | t2 | t3
 deriving DecidableEq, Repr
@@ -52,8 +69,7 @@ theorem pass_needs_tier {h : String} {r : Req} {x : Receipt}
     · cases hv : x.verdict
       all_goals simp [judge, hmatch, hv, hlow] at hpass
     · exact ⟨hmatch, Nat.le_of_not_gt hlow⟩
-  · cases hv : x.verdict
-    all_goals simp [judge, hmatch, hv] at hpass
+  · simp [judge, hmatch] at hpass
 
 theorem fail_any_tier_dominates {h : String} {r : Req} {x : Receipt}
     (hmatch : x.contractHash = h) (hfail : x.verdict = .fail) :

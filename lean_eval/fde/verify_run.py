@@ -3,7 +3,7 @@
 边界：
 * 运行时检查用 bundle 中的 Python/SQL 参考 + PPTX 抽取（TCB）；
 * T3 来自 Domain/Sales.lean 的模型定理，不表示每次运行被 Lean 内核证明；
-* runner 核对产物哈希，verifier 复核 trace 哈希，尚未对产物重新计算哈希。
+* runner 记录输入与产物摘要，verifier 在载入参考实现前复核证据。摘要不认证提交者身份。
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from typing import Any
 from ..util import sha256_file, sha256_obj, write_json
 from .compiler import import_module
 from .pptx import extract_pptx, verify_facts
+from .runner import input_hashes
 from .verdict import Receipt, evaluate_v2
 
 REQUIRED_TRACE = ("run_start", "tool_call", "artifact", "run_end")
@@ -46,13 +47,19 @@ def _t3_evidence(contract: dict[str, Any], root: Path) -> dict[str, Any]:
     if not domain.is_file():
         return {"tier": "T2", "available": False, "reason": "domain file 不存在: " + str(domain)}
     actual = sha256_file(domain)
-    ok = actual == t3.get("file_hash") and t3.get("status") == "proved"
+    deps = t3.get("dependencies") or []
+    deps_ok = bool(deps) and all(
+        (root / "formal" / dep["module"]).is_file()
+        and sha256_file(root / "formal" / dep["module"]) == dep.get("sha256") for dep in deps)
+    audited = (t3.get("axiom_audit") or {}).get("ok") is True
+    ok = actual == t3.get("file_hash") and t3.get("status") == "proved" and deps_ok and audited
     theorems = set(t3.get("theorems") or [])
     required = {"conservation", "zero_base"}
     return {
         "tier": "T3" if ok and required.issubset(theorems) else "T2",
         "available": True,
         "file_hash_ok": actual == t3.get("file_hash"),
+        "dependencies_ok": deps_ok, "axiom_audit_ok": audited,
         "theorems": sorted(theorems),
         "required_theorems_present": sorted(required & theorems),
         "proof_hash": t3.get("proof_hash"),
@@ -93,6 +100,54 @@ def _matches(actual: Any, expected: dict[str, Any]) -> bool:
     )
 
 
+def _evidence_issues(contract_path, contract, run_dir, run, bundle, manifest):
+    """Validate the recorded run before executing or parsing its bundled files."""
+    if run.get("run_hash") != sha256_obj({k: v for k, v in run.items() if k != "run_hash"}):
+        return ["run_hash"]
+    issues = []
+    if run.get("exit_code") != 0:
+        issues.append("agent_exit")
+    if run.get("contract_sha256") != sha256_file(contract_path):
+        issues.append("contract_file")
+    body = {k: v for k, v in contract.items() if k != "frozen_at"}
+    body["contract_hash"] = contract.get("base_contract_hash", "")
+    if contract.get("contract_hash") != sha256_obj(body):
+        issues.append("contract_hash")
+    digest = sha256_obj({k: v for k, v in manifest.items() if k != "bundle_hash"})
+    if digest != contract.get("bundle_hash") or digest != manifest.get("bundle_hash"):
+        issues.append("bundle_hash")
+    for name in ("SalesModel.py", "SalesSQL.py", "sales.sql", "SalesModel.lean"):
+        path = bundle / name
+        if not path.is_file() or sha256_file(path) != manifest.get("files", {}).get(name):
+            issues.append("bundle/" + name)
+    source = run.get("input", {})
+    recorded = source.get("files") or {}
+    if (not source.get("dir") or not {"task.json", "data.csv"} <= recorded.keys()
+            or input_hashes(Path(source["dir"])) != recorded):
+        issues.append("input")
+    trace_path = run_dir / "trace.jsonl"
+    if not trace_path.is_file() or sha256_file(trace_path) != run.get("trace", {}).get("sha256"):
+        return issues + ["trace"]
+    events = _read_trace(trace_path)
+    for name in ("analysis.json", "report.pptx"):
+        path = run_dir / "artifacts" / name
+        recorded_hash = run.get("artifacts", {}).get(name, {}).get("sha256")
+        trace_hashes = [e.get("sha256") for e in events if e.get("event") == "artifact" and e.get("path") == name]
+        if not path.is_file() or sha256_file(path) != recorded_hash or trace_hashes != [recorded_hash]:
+            issues.append("artifacts/" + name)
+    return issues
+
+
+def _save_report(report, out_dir):
+    report["verification_hash"] = sha256_obj(report)
+    if out_dir:
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        write_json(out / "verify_report.json", report)
+        write_json(out / "receipts.json", {"receipts": report["receipts"]})
+    return report
+
+
 def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str | Path,
                out_dir: str | Path | None = None, repo_root: str | Path = ".") -> dict[str, Any]:
     contract = json.loads(Path(contract_path).read_text(encoding="utf-8"))
@@ -100,6 +155,16 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
     bundle = Path(bundle_dir)
     manifest = json.loads((bundle / "bundle_manifest.json").read_text(encoding="utf-8"))
     contract_hash = str(contract.get("contract_hash"))
+    issues = _evidence_issues(contract_path, contract, Path(run_dir), run, bundle, manifest)
+    if issues:
+        return _save_report({
+            "schema": "run_verification.v0.1", "contract_hash": contract_hash,
+            "run_hash": run.get("run_hash"), "bundle_hash": manifest.get("bundle_hash"),
+            "trace": {"complete": False}, "artifact_checks": {}, "evidence_issues": issues,
+            "receipts": [], "verdict": evaluate_v2(contract_hash, contract.get("requirements") or [], {}),
+            "model_evidence": {"tier": "T0", "available": False},
+            "tier_summary": {"runtime": "T0", "model": "T0"},
+        }, out_dir)
     artifacts = Path(run_dir) / "artifacts"
     analysis_path = artifacts / "analysis.json"
     pptx_path = artifacts / "report.pptx"
@@ -172,7 +237,7 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
                          {r.check_id: r for r in receipts})
     model = _t3_evidence(contract, Path(repo_root))
     report = {
-        "schema": "run_verification.v0.1",
+        "schema": "run_verification.v0.1", "evidence_issues": [],
         "run_hash": run.get("run_hash"),
         "contract_hash": contract_hash,
         "bundle_hash": manifest.get("bundle_hash"),
@@ -188,10 +253,4 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
         "model_evidence": model,
         "tier_summary": {"runtime": "T2", "model": model.get("tier")},
     }
-    report["verification_hash"] = sha256_obj({k: v for k, v in report.items() if k != "verification_hash"})
-    if out_dir:
-        out = Path(out_dir)
-        out.mkdir(parents=True, exist_ok=True)
-        write_json(out / "verify_report.json", report)
-        write_json(out / "receipts.json", {"receipts": [r.to_dict() for r in receipts]})
-    return report
+    return _save_report(report, out_dir)

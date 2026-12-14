@@ -107,7 +107,7 @@ def salesApply : SalesState → SalesAction → SalesState
   | s, .approve _ => { balance := s.balance, version := s.version + 1 }
   | s, .submit _ => { balance := s.balance, version := s.version + 1 }
 
-def salesFSM : GuardedFSM SalesState SalesAction where
+@[instance_reducible] def salesFSM : GuardedFSM SalesState SalesAction where
   guard := salesGuard
   apply := salesApply
   invariant := salesInvariant
@@ -159,7 +159,7 @@ def salesDelta : SalesAction → Int
   | .approve _ => 0
   | .submit _ => 0
 
-def salesConservable : Conservable SalesState SalesAction where
+@[instance_reducible] def salesConservable : Conservable SalesState SalesAction where
   measure := fun s => s.balance
   delta := salesDelta
   step := salesApply

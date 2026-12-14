@@ -1,6 +1,6 @@
 """Verdict Core v2：保证等级 T0–T3 + 回执 - 裁决。
 
-对齐 Spec `5.4：PASS 必须有哈希匹配、等级达标的回执；FAIL / ERROR 任何等级照常上报；
+对齐 Spec `5.4：回执必须属于当前合同。PASS 要求等级达标，匹配的 FAIL / ERROR 任意等级均上报。
 缺回执/哈希不符/等级不足 → UNKNOWN。这里只实现可判定的 Python 参考；
 Lean 版见 formal/Lean4AgentEval/VerdictV2.lean（MVP 同步提供定义与核心定理）。
 """
@@ -41,8 +41,6 @@ def judge(contract_hash: str, min_tier: str, receipt: Receipt | None) -> str:
         return "unknown"
     if receipt.verdict not in VERDICTS:
         return "unknown"
-    if receipt.verdict in {"fail", "error"}:
-        return receipt.verdict
     if receipt.contract_hash != contract_hash:
         return "unknown"
     if receipt.verdict == "pass" and tier_rank(receipt.tier) < tier_rank(min_tier):
@@ -58,7 +56,7 @@ def aggregate_verdicts(verdicts: Iterable[str]) -> str:
         return "fail"
     if any(v == "error" for v in vs):
         return "error"
-    if any(v == "unknown" for v in vs):
+    if any(v != "pass" for v in vs):
         return "unknown"
     return "pass"
 
@@ -70,7 +68,8 @@ def evaluate_v2(contract_hash: str, requirements: list[dict[str, Any]],
         rid = str(req.get("id"))
         min_tier = str(req.get("min_tier") or "T2")
         receipt = receipts.get(rid)
-        verdict = judge(contract_hash, min_tier, receipt)
+        verdict = ("unknown" if receipt is not None and receipt.check_id != rid
+                   else judge(contract_hash, min_tier, receipt))
         rows.append({"requirement_id": rid, "min_tier": min_tier,
                      "receipt": receipt.to_dict() if receipt else None,
                      "verdict": verdict})

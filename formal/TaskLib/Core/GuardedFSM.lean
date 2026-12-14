@@ -24,7 +24,7 @@ class GuardedFSM (State Action : Type) where
   invariant : State → Prop
   decInv : DecidablePred invariant
 
-attribute [instance] GuardedFSM.decInv
+attribute [instance_reducible, instance] GuardedFSM.decInv
 
 /-- 统一生产运行时状态转移入口。 -/
 def step {State Action : Type} (fsm : GuardedFSM State Action)

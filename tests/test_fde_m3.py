@@ -17,8 +17,8 @@ from lean_eval.fde.harvest import HarvestCandidate, HarvestGate
 from lean_eval.fde.ir import profile_from_csv, propose_ir
 from lean_eval.fde.metrics import build_fde_metrics, tasklib_reuse_ratio
 from lean_eval.fde.pptx import A_NS
-from lean_eval.fde.proof import attach_proof, check_domain_proof
-from lean_eval.fde.runner import run_agent
+from lean_eval.fde.proof import ProofError, attach_proof, check_domain_proof
+from lean_eval.fde.runner import input_hashes, run_agent
 from lean_eval.fde.verify_run import verify_run
 from lean_eval.lean_runner import find_lean
 from lean_eval.report import build_report, render_dashboard_html
@@ -58,6 +58,8 @@ class TaskLibProofTest(unittest.TestCase):
             proof = check_domain_proof(DOMAIN, Path(tmp) / "proof.json")
             self.assertEqual(proof["status"], "proved", proof.get("compile"))
             self.assertEqual(proof["tier"], "T3")
+            self.assertTrue(proof["axiom_audit"]["ok"])
+            self.assertIn("Sales.conservation", proof["axiom_audit"]["theorems"])
             self.assertIn("conservation", proof["theorems"])
             self.assertIn("totals_do_not_determine_coverage", proof["theorems"])
             self.assertIn("zero_base", proof["theorems"])
@@ -66,6 +68,26 @@ class TaskLibProofTest(unittest.TestCase):
             modules = [m["module"] for m in proof["tasklib"]["modules"]]
             self.assertTrue(any("TaskLib/Core/GuardedFSM.lean" in m for m in modules))
             self.assertTrue(any("TaskLib/Algebra/Conservation.lean" in m for m in modules))
+
+
+    def test_custom_axiom_and_forged_output_cannot_promote(self):
+        if not find_lean({}):
+            self.skipTest("Lean 不可用")
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            domain = base / "Bad.lean"
+            domain.write_text('import Init\naxiom arbitrary : False\n'
+                              'theorem fake : False := arbitrary\n'
+                              '#eval IO.println "DOMAIN_AUDIT []"\n', encoding="utf-8")
+            proof = check_domain_proof(domain, base / "proof.json")
+            self.assertTrue(proof["compile"]["ok"])
+            self.assertIn("arbitrary", proof["axiom_audit"]["unexpected"])
+            self.assertEqual(proof["tier"], "T0")
+            proof.update(status="proved", tier="T3")
+            write_json(base / "proof.json", proof)
+            write_json(base / "base.json", {})
+            with self.assertRaises(ProofError):
+                attach_proof(base / "base.json", base / "proof.json", base / "out.json")
 
 
 class M3RunTest(unittest.TestCase):
@@ -99,7 +121,8 @@ class M3RunTest(unittest.TestCase):
             }), encoding="utf-8")
             t3 = tmp / "contract.t3.json"
             attach_proof(base, tmp / "proof.json", t3)
-            run = run_agent(EX / "agent" / "input", EX / "agent" / "sales_agent.py", tmp / "run", timeout_sec=180)
+            run = run_agent(EX / "agent" / "input", EX / "agent" / "sales_agent.py", tmp / "run",
+                            timeout_sec=180, contract_path=t3)
             self.assertEqual(run["exit_code"], 0, run.get("stderr"))
             self.assertTrue(run["trace"]["complete"])
             self.assertIn("analysis.json", run["artifacts"])
@@ -154,8 +177,9 @@ class M3CoverageTest(unittest.TestCase):
 
     def verify(self):
         contract = self.root / "contract.json"
-        write_json(contract, {"contract_hash": sha256_obj(self.requirements),
-                              "requirements": self.requirements, "bundle_hash": self.bundle["bundle_hash"]})
+        body = {"contract_hash": "", "requirements": self.requirements, "bundle_hash": self.bundle["bundle_hash"]}
+        body["contract_hash"] = sha256_obj(body)
+        write_json(contract, body)
         write_json(self.artifacts / "analysis.json", self.analysis)
         self.write_slides()
         events = [{"event": "run_start"}, {"event": "tool_call"}, {"event": "tool_call"}]
@@ -164,9 +188,40 @@ class M3CoverageTest(unittest.TestCase):
         events.extend({"event": e} for e in ("approval", "external_send", "run_end"))
         trace = self.root / "trace.jsonl"
         trace.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
-        write_json(self.root / "run.json", {"input": {"dir": str(self.inputs)},
-                                            "trace": {"complete": True, "sha256": sha256_file(trace)}})
+        run = {"input": {"dir": str(self.inputs), "files": input_hashes(self.inputs)},
+               "contract_sha256": sha256_file(contract), "exit_code": 0,
+               "trace": {"complete": True, "sha256": sha256_file(trace)},
+               "artifacts": {p.name: {"sha256": sha256_file(p)} for p in self.artifacts.iterdir()}}
+        write_json(self.root / "run.json", {**run, "run_hash": sha256_obj(run)})
         return verify_run(contract, self.root, self.bundle["dir"])
+
+    def test_changed_evidence_blocks_grading_before_reference_loading(self):
+        self.assertEqual(self.verify()["verdict"]["overall"], "pass")
+        for path, issue in ((self.root / "contract.json", "contract_file"),
+                            (self.inputs / "data.csv", "input"), (self.inputs / "task.json", "input"),
+                            (self.root / "trace.jsonl", "trace"),
+                            (self.artifacts / "analysis.json", "artifacts/analysis.json"),
+                            (self.artifacts / "report.pptx", "artifacts/report.pptx"),
+                            (Path(self.bundle["dir"]) / "SalesModel.py", "bundle/SalesModel.py")):
+            with self.subTest(issue=issue):
+                saved = path.read_bytes()
+                path.write_bytes(saved + b"\n")
+                report = verify_run(self.root / "contract.json", self.root, self.bundle["dir"])
+                self.assertEqual(report["verdict"]["overall"], "unknown")
+                self.assertIn(issue, report["evidence_issues"])
+                self.assertFalse(report["receipts"])
+                path.write_bytes(saved)
+
+    def test_wrong_bundle_or_run_identity_cannot_pass(self):
+        self.verify()
+        manifest = Path(self.bundle["dir"]) / "bundle_manifest.json"
+        write_json(manifest, {**load(manifest), "bundle_hash": "wrong"})
+        report = verify_run(self.root / "contract.json", self.root, self.bundle["dir"])
+        self.assertIn("bundle_hash", report["evidence_issues"])
+        run = self.root / "run.json"
+        write_json(run, {**load(run), "exit_code": 1})
+        report = verify_run(self.root / "contract.json", self.root, self.bundle["dir"])
+        self.assertIn("run_hash", report["evidence_issues"])
 
     def test_missing_north_despite_correct_totals(self):
         self.assertEqual(self.verify()["verdict"]["overall"], "pass")

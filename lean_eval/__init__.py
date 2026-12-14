@@ -7,5 +7,5 @@
 4. 信任分层：kernel-verified > static-only > unverified，报告里绝不混淆。
 """
 
-__version__ = "0.1.0"
+__version__ = "0.4.0.dev0"
 __all__ = ["__version__"]
