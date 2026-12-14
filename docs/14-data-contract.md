@@ -106,4 +106,54 @@ python -m lean_eval data-contract check \
 - 适合可放入内存的本地快照。默认全量读取选中表，未传 `--table` 时读取所有普通表或目录中的小写 `.csv` 文件。SQLite 使用只读事务。CSV 为 UTF-8 文本，读取值保留为字符串，多文件一致性由导出方确保。
 - 旧 SQL 为单条 SQLite 只读查询，允许 CTE。输出必须含统一后的主键列，且每个标识最多一行。指标列和单位应与合同一致。拒绝写入、越界读取和多语句，限制查询步数及 10 万行结果。仅运行来源可信的 SQL，进程没有操作系统级隔离。
 - 支持一张主表和多张直接关联的子表。当前不支持复合键、多跳连接、按有效期匹配、任意公式或混合单位的输出。输入字段名和表名不可含点号。数值输入用整数或精确十进制文本，SQLite REAL 和不能精确换算的数值会被拒绝。
-- 原表路径与 SQL 路径共享已确认的业务定义。两者一致仍需独立样本检查定义是否合理。模块使用 `data-eval.v1` 的结果检查器，尚未接入销售 FDE 冻结流程、过程 trace、真实 Agent 或 Lean 多表证明。
+- 原表路径与 SQL 路径共享已确认的业务定义。两者一致仍需独立样本检查定义是否合理。默认合同为 `data-eval.v1`。销售 FDE 冻结流程、过程 trace 和真实 Agent 尚未与数据合同打通。
+
+<a id="strict-and-probe"></a>
+## 6. 让旧 SQL 多做几道题
+
+从仓库根目录执行。下面用一笔模拟订单和[同一条旧 SQL](../examples/data_grounding/retail/legacy.sql)。每次实验请使用新的输出目录。
+
+```bash
+D=examples/data_grounding/retail_single
+S=examples/data_grounding/retail/legacy.sql
+B=reports/one-order
+python3 -m lean_eval data-contract build --csv-dir "$D" --legacy-sql "$S" \
+  --answers "$D/answers.json" --out "$B"
+python3 -m lean_eval data-contract check --bundle "$B" --candidate "$D/expected.json"
+python3 -m lean_eval data-contract probe --bundle "$B" --csv-dir "$D" \
+  --legacy-sql "$S" --out "$B-probe"
+```
+
+预期原快照 `MATCH`，手算答案 `PASS`，最后一步 `COUNTEREXAMPLE`，退出码 **2**。检查 `reports/one-order-probe/report.md` 和 `probe.json`。三次变体中，两次拆行保持净额 7,000 分不变，旧 SQL 分别得到 4,000 和 17,000 分。第三次移除允许缺失的退款，两边都得到 10,000 分。
+
+`probe` 只读已确认的 CSV 输入和合同。它会校验快照、SQL 与随附证据，按需要用 `--expect-hash` 指定外部保存的摘要。实验在内存副本中按顺序拆分子表指标或移除允许缺失的子表分组。每次都重新检查数据条件、原表计算和 SQLite 计算。模拟变体不继承人工批准，也不会替换原始合同。它们符合程序可检查的条件，仍可能不符合未写进合同的业务限制。
+
+| 结果 | 退出码 | 含义 |
+| --- | ---: | --- |
+| `BASELINE_DIFFERS` | 2 | 旧 SQL 在原始输入上已经不同，先查看原始差异 |
+| `COUNTEREXAMPLE` | 2 | 至少一个符合已声明条件的变体使两边结果不同 |
+| `NO_COUNTEREXAMPLE` | 0 | 有有效试验，本次范围内没发现差异，不证明 SQL 等价 |
+| `INCONCLUSIVE` | 3 | 没有可比较的有效变体 |
+| `ERROR` | 1 | 输入发生变化或实验执行失败 |
+
+`--limit` 限制尝试次数，默认 12，范围 1 到 100。原始 CSV 以外的数据源暂不支持 `probe`。输出含业务标识和金额，请按原数据的权限保存。
+
+## 7. 让 Lean 参加验收
+
+在源码目录准备好 elan、Lean 和 Lake，版本由 [lean-toolchain](../formal/lean-toolchain) 指定。默认 Python 路径不依赖这些工具。
+
+```bash
+(cd formal && lake build)
+D=examples/data_grounding/retail
+B=reports/retail-strict
+python3 -m lean_eval data-contract build --lean --csv-dir "$D" \
+  --legacy-sql "$D/legacy.sql" --answers "$D/answers.json" --out "$B"
+python3 -m lean_eval data-contract check --bundle "$B" --candidate "$D/expected.json"
+python3 -m lean_eval data-contract check --bundle "$B" --candidate "$B/legacy_result.json"
+```
+
+预期 `READY → PASS → FAIL`，最后一步退出码 2。`build --lean` 或 `chat --lean` 创建 `data-eval.v2`。生成前检查参考值的加减公式、正确样本和漏行反例，将结果与 Lean 文件摘要写入 `lean_check.json` 并绑定到合同。以后执行 `check` 自动要求 Lean。原有 v1 合同也可以单次运行 `check --lean`，不会修改原合同。
+
+格式无效的候选在 Python 入口直接拒绝。对整数行，Lean 独立解析 JSON，逐对象检查完整行、字段、数值及声明的派生关系。结果中的 `lean.executed` 和 `lean.accepted` 记录本次运行。工具缺失、模型文件摘要改变或 Python 与 Lean 判定冲突时停止验收。此时检查命令返回 `ERROR`，不会偷偷切回基础模式。
+
+两边共享参考结果，仍会受错误口径影响。[Lean 定理](../formal/Lean4AgentEval/DataContract.lean)适用于解码后的整数表，未证明取样、字段映射、SQL 等价性、JSON 解析器、Agent 执行或身份真实性。

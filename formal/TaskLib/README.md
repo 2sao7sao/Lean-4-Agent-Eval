@@ -9,16 +9,11 @@
 
 ## 编译
 
-TaskLib 的 `.olean` 由 `lean_eval/fde/proof.py` 的 `build_tasklib` 增量生成；也可手工：
+Lake 读取 [lean-toolchain](../lean-toolchain) 并构建依赖。产物保存在 `formal/.lake/`。
 
 ```bash
 cd formal
-export PATH="$HOME/.elan/bin:$PATH"
-export LEAN_PATH=$PWD
-lean -o TaskLib/Core/Provenance.olean TaskLib/Core/Provenance.lean
-lean -o TaskLib/Core/GuardedFSM.olean TaskLib/Core/GuardedFSM.lean
-lean -o TaskLib/Algebra/Conservation.olean TaskLib/Algebra/Conservation.lean
-lean TaskLib/Algebra/MetricTotals.lean
+lake build TaskLib
 ```
 
 `formal/Lean4AgentEval/Domain/Sales.lean` 通过 `import TaskLib.Core.Provenance` /

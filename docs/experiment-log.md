@@ -33,7 +33,7 @@ The current fixture compares January and February sales by region or product. It
 For the full sales demo, install Lean **4.35.0** with [the toolchain instructions](06-lean-toolchain.md), make `lean` available on `PATH`, and install the adapter's PPTX dependency in the active virtual environment:
 
 ```bash
-python -m pip install python-pptx
+python -m pip install -e '.[pptx]'
 lean --version
 
 bash scripts/run_fde_spec_demo.sh
@@ -64,6 +64,30 @@ This is an optional network call. The 2026-12-11 review did not call a provider 
 <a id="current-evidence"></a>
 ## Current evidence
 
+### 2026-12-13 · Counterexamples, verdicts and evidence checks
+
+Starting from [bb562c8](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/bb562c8), we tested the changes in a fresh copy of tracked files and a new Python 3.12 virtual environment with `.[pptx]`. With Lean 4.35.0, `make verify` passed **186 tests with no skips** and checked 11 named sales theorems. The end-to-end demo produced a PPTX and passed six checks. The standalone Python/SQL run had zero mismatches across 100,000 generated inputs. No model API was called.
+
+| Experiment | Observation | Scope |
+| --- | --- | --- |
+| [Verdict parity](../tests/test_verdict_parity.py) | 1,365 lists and 132 receipt cases. Python disagreed with Lean on 32 stale negative receipts before the fix. All 1,497 now agree. | Bounded comparison of a four-state decision policy. |
+| [Strict contracts](../tests/test_contract_lean.py) | The opt-in v2 checker rejects a shared reference with 100 − 30 recorded as 69. Missing tools or changed checker files block grading. | Keyed integer rows and declared addition or subtraction rules. Business choices still require review. |
+| [CSV probes](../tests/test_contract_probe.py) | One order initially matched at ¥70. Splitting either child row produced ¥40 or ¥170 in the old SQL. A third variant agreed. | A concrete counterexample to relying on one snapshot. |
+| [Sales delivery](../tests/test_fde_m3.py) | Changing the contract, inputs, trace, bundle or artifacts blocks positive receipts. A custom axiom compiled but failed promotion. | Detects the tested evidence drift and axiom dependencies. |
+
+To reproduce the counterexample from a checkout, use a fresh output directory. Add `--lean` to `build` for mandatory Lean rechecking. The last command should exit 2 with `COUNTEREXAMPLE`.
+
+```bash
+D=examples/data_grounding/retail_single
+S=examples/data_grounding/retail/legacy.sql
+B=reports/one-order
+python3 -m lean_eval data-contract build --csv-dir "$D" --legacy-sql "$S" --answers "$D/answers.json" --out "$B"
+python3 -m lean_eval data-contract check --bundle "$B" --candidate "$D/expected.json"
+python3 -m lean_eval data-contract probe --bundle "$B" --csv-dir "$D" --legacy-sql "$S" --out "$B-probe"
+```
+
+Read `probe.json` for the exact edits. The search runs on in-memory copies and leaves the reviewed contract intact. `NO_COUNTEREXAMPLE` means only that all comparable variants in this bounded search matched. It cannot establish SQL equivalence.
+
 ### 2026-12-13 · A missing row in a sales report
 
 All **169 tests passed locally with no skips** on Python 3.12.6 and Lean 4.35.0. No model API was called. The [build journal in Chinese](journey/02-the-missing-region.md) describes a valid delivery and six faulty ones. The [12 focused tests](../tests/test_fde_m3.py) use minimal slide XML to check group coverage, slide rows and receipts. These checks overlap and do not provide a detection rate for real agents.
@@ -91,8 +115,8 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 ## Boundaries
 
 - **Formal model vs. runtime:** Lean checks statements in a defined model. It does not establish that natural-language intent, CSV/PPTX extraction, Python execution, or an adapter-written trace faithfully represents reality.
-- **Proof promotion needs hardening:** the generic Lean task backend audits axioms, but [`fde/proof.py`](../lean_eval/fde/proof.py) currently promotes on compilation and keyword checks. Imported dependencies and custom axioms need independent auditing before trusting its T3 label.
-- **Evidence binding remains incomplete.** [`verify_run.py`](../lean_eval/fde/verify_run.py) still needs to establish that the contract, input, bundle and artifacts belong to the same run. [`contract.py`](../lean_eval/fde/contract.py) only compares rule names and can miss changes to their meaning.
+- **Proof scope.** [`fde/proof.py`](../lean_eval/fde/proof.py) imports the compiled domain in a fresh process and checks transitive axiom dependencies against `propext`, `Quot.sound` and `Classical.choice`. The local toolchain and environment remain trusted. The statement itself requires review.
+- **Evidence provenance.** [`verify_run.py`](../lean_eval/fde/verify_run.py) rechecks digests. Runs without a recorded contract need to be rerun and yield `unknown`. Digests cannot authenticate a submitter or detect a coordinated replacement of all local records. [`contract.py`](../lean_eval/fde/contract.py) can still miss changes in meaning under identical rule names.
 - **Execution and presentation have limits.** The runner uses a temporary directory, a timeout and resource limits without OS-level filesystem or network confinement. Other slides can contradict a correctly matched table. Chart correctness, language and rendering remain unchecked.
 - **Learning and generalization:** two-round correction demos use scripted responses. Random Python↔SQL differential checks test implementation agreement within their generator, not agent success rates, business representativeness, or statistical confidence over real tasks.
 
@@ -101,7 +125,7 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 
 | Priority | Next acceptance target |
 | --- | --- |
-| **1 · Make the checker trustworthy** | Reject stale evidence, mismatched contracts and unsupported specification changes. Audit theorem dependencies. Keep each discovered false accept as a regression. |
+| **1 · Independently test the checker** | Compare total-only checks, a model judge and contract checks on independently labeled correct and faulty submissions. Revisit weakened rules that keep the same name. |
 | **2 · Extend data contracts** | Add entity-based sampling, composite keys, and period attribution while preserving reconciliation and review. |
 | **3 · Evaluate intake on new schemas** | Run real model proposals on held-out schemas. Track missed questions, unnecessary questions, wrong assumptions and acceptance after review. |
 | **4 · Validate across domains and actual agents** | Pin public benchmark subsets, add inventory/subscription/support scenarios, independently collect tool traces, and check real deliverables and PPT rendering. |

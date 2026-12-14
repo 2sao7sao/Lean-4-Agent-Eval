@@ -32,7 +32,9 @@ That one extra ¥70 explains the entire gap. [Check the other orders by hand.](e
 2. **Recount from the records.** Python reads the raw files. SQLite checks the cleaned tables. Both use the agreed rule. If the old SQL disagrees, someone has to explain the gap or change the rule.
 3. **Give the agent a test.** The resulting contract lists every required field and how to check it. Leave out an order, swap two values, or submit the old query’s answer and the checker shows where it failed.
 
-**Where Lean fits.** Once rows and units line up, [Lean 4 proves](formal/TaskLib/Algebra/MetricTotals.lean) that summing each order’s net gives the same result as total sales minus total refunds. Double every row and that equation still holds. That’s why checking the input rows matters.
+**What happens when the old SQL gets lucky?** On a single ¥100 sale with a ¥30 refund it reports ¥70. Split the sale across two rows and the same query reports ¥40. Split the refund instead and it reports ¥170. [Try the counterexample search](docs/experiment-log.md#current-evidence).
+
+**Where Lean fits.** Add `--lean` to `data-contract build` or `chat` to require the [Lean checker](formal/Lean4AgentEval/DataContract.lean). It checks complete integer rows and declared addition or subtraction rules. The contract then requires Lean on every valid submission. People still choose which records and business rules apply.
 
 <a id="quick-start"></a>
 
@@ -73,7 +75,27 @@ Reply `每箱12件` (12 pieces per box). Review the proposed rule and enter `确
 
 </details>
 
-**Research limits.** Offline dialogue covers two example schemas. The sales demo now checks each row of its PowerPoint table. Chart rendering and real agent performance remain open questions. [What can still slip through](docs/experiment-log.md#boundaries).
+<details>
+<summary><strong>Which command should I use? How do I verify a checkout?</strong></summary>
+
+| Need | Entry point |
+| --- | --- |
+| Review business rules and grade keyed results | `data-contract chat / build / check` is the main workflow. Add `probe` to stress-test SQL on CSV variants. |
+| Check a sales presentation and its trace | The [sales demo](docs/experiment-log.md#sales-to-ppt) has its own frozen contract and local adapter. |
+| Run earlier harness experiments | `init / run / formalize / roadmap` remain separate tools. |
+
+For the full suite, install elan and use a virtual environment in the checkout. [The Lean toolchain is pinned](formal/lean-toolchain).
+
+```bash
+python3 -m pip install -e '.[pptx]'
+make verify
+```
+
+This is a development build under the [MIT license](LICENSE). The CLI version comes from [one source](lean_eval/__init__.py). Contract schema numbers and older release tags have separate meanings.
+
+</details>
+
+**Research limits.** Offline dialogue covers two example schemas. The sales demo checks native PowerPoint tables from a deterministic adapter. Public benchmarks, chart rendering and real agent performance remain open questions. [What can still slip through](docs/experiment-log.md#boundaries).
 
 <a id="build-together"></a>
 

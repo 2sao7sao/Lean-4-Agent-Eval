@@ -34,7 +34,9 @@
 2. **从原始记录重新算。** Python 读取原表，SQLite 核对统一后的表。两边用同一套业务口径。旧 SQL 算出的结果有差异时，系统会停下来等人解释或修正规则。
 3. **把规则变成考题。** 生成的评估合同写清楚交付需要哪些字段、每个值怎么核对。少一单、两笔金额填反，或直接交出老报表的结果，检查器都能指出哪里有错。
 
-**Lean 能证明哪一部分？** 对象和单位都对齐后，[Lean 4 可以证明](formal/TaskLib/Algebra/MetricTotals.lean)，逐单净额相加等于总销售额减总退款。想象一下，把每一行都复制一遍，这个等式仍然成立。这也解释了为什么还得检查原始数据。
+**如果老报表碰巧算对了呢？** 100 元商品退了 30 元，旧 SQL 算出 70 元。把商品拆成两行，它改口说 40 元。换成拆退款，它又说 170 元。[亲手给旧 SQL 换几道题](docs/14-data-contract.md#strict-and-probe)。
+
+**Lean 参与哪一步？** 在 `data-contract build` 或 `chat` 后加 `--lean`，[Lean 检查器](formal/Lean4AgentEval/DataContract.lean)会核对完整的整数明细和约定的加减公式。合同生成后，验收时自动要求再次运行 Lean。哪些记录该算、退款归哪个月，仍需人来确认。
 
 <a id="quick-start"></a>
 
@@ -77,7 +79,27 @@ python3 -m lean_eval data-contract chat \
 
 **目前的边界。** 离线对话支持两种样例表结构。销售转 PPT 样例已能逐行核对表格。公开基准、图表渲染和真实 Agent 的表现还有待验证。[查看实验和已知问题](docs/experiment-log.zh.md#boundaries)。
 
-**项目手记** · [删掉北区，报告居然通过了。你能用十秒钟发现问题吗？](docs/journey/02-the-missing-region.md)
+<details>
+<summary><strong>从哪个入口开始？怎么完整验证项目？</strong></summary>
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 把业务需求变成可执行的验收规则 | 主线是 `data-contract chat / build / check`。用 `probe` 为 CSV 上的旧 SQL 找反例。 |
+| 复核 PPT 和过程记录 | [销售文件演示](docs/experiment-log.zh.md#sales-to-ppt)使用独立的冻结合同和本地适配器。 |
+| 使用早期实验工具 | `init / run / formalize / roadmap` 仍可单独运行。 |
+
+完整测试需要 elan 和[指定的 Lean 工具链](formal/lean-toolchain)。在仓库根目录的 Python 虚拟环境中执行。
+
+```bash
+python3 -m pip install -e '.[pptx]'
+make verify
+```
+
+项目采用 [MIT 许可](LICENSE)。当前为开发版，命令行与安装包共用[版本来源](lean_eval/__init__.py)。合同格式、历史版本标签和包版本分别管理。
+
+</details>
+
+**项目手记** · [同一笔订单，怎么能算出 40、70 和 170 元？](docs/journey/03-one-order-three-answers.md) · [项目现状和下一次盲测](docs/16-assessment.zh.md)
 
 <a id="build-together"></a>
 

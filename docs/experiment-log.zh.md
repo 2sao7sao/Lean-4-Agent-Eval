@@ -33,7 +33,7 @@
 完整销售 demo 需要按[工具链说明](06-lean-toolchain.md)安装 Lean **4.35.0**，保证 `PATH` 中能找到 `lean`，并在当前虚拟环境安装 PPTX 依赖：
 
 ```bash
-python -m pip install python-pptx
+python -m pip install -e '.[pptx]'
 lean --version
 
 bash scripts/run_fde_spec_demo.sh
@@ -64,6 +64,19 @@ python scripts/leval.py llm-propose \
 <a id="current-evidence"></a>
 ## 当前验证记录
 
+### 2026-12-13 · 对账、裁决和证据复核
+
+以 [bb562c8](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/bb562c8) 为复核起点。在只含 Git 已提交文件的新目录、新 Python 3.12 虚拟环境中安装 `.[pptx]`，用 Lean 4.35.0 执行 `make verify`。**186 项测试通过，无跳过**。销售领域 11 个命名定理通过检查。端到端脚本生成 PPTX，六项检查通过。独立 Python 与 SQL 差分运行 100,000 组，零分歧。未调用模型 API。
+
+| 实验 | 观察 | 能说明什么 |
+| --- | --- | --- |
+| [裁决对照](../tests/test_verdict_parity.py) | 1,365 种列表和 132 种回执。修复前 32 种旧合同负面回执处理不同，修复后 1,497 项一致。 | 已测范围内 Python 与 Lean 对旧回执和缺失证据的判定一致。 |
+| [严格合同](../tests/test_contract_lean.py) | 可选 v2 会执行 Lean。净额 100 − 30 填 69 的错误参考被拒，工具缺失或文件变更会阻断。 | 识别行、字段、整数和派生公式问题。不能确认业务口径本身正确。 |
+| [CSV 反例](../tests/test_contract_probe.py) | 单笔净额原来均为 70 元。拆行后旧 SQL 算出 40 或 170 元，另一个变体一致。 | 同一条查询会在单快照上碰巧答对。 |
+| [销售交付](../tests/test_fde_m3.py) | 合同、快照、执行记录、程序包或交付物发生变化时，拒绝签发通过回执。自定义公理样例可编译但未获 T3。 | 检出本次测试中的过期证据和公理依赖。未做第三方身份认证。 |
+
+[复现实验](14-data-contract.md#strict-and-probe) · [综合评估与试验设计](16-assessment.zh.md)
+
 ### 2026-12-13 · 销售报告少一行会怎样
 
 本地使用 Python 3.12.6 和 Lean 4.35.0 运行全部 **169 项测试，全部通过，无跳过**。未调用模型 API。[手记与对照结果](journey/02-the-missing-region.md)记录了完整交付与六份错误交付。另有 [12 项针对性测试](../tests/test_fde_m3.py)，使用最小幻灯片 XML 验证分组、表格和回执处理。两类检查有重叠，不合并计算检出率。
@@ -91,8 +104,8 @@ python scripts/leval.py llm-propose \
 ## 验证边界
 
 - **形式模型与真实执行分开。** Lean 检查已定义模型中的命题，不会自动保证需求理解、CSV/PPTX 提取、Python 执行或适配器自报 trace 符合现实。
-- **证明升级尚需补强。** 通用 Lean task 后端已有公理审计，但 [`fde/proof.py`](../lean_eval/fde/proof.py) 目前按编译和关键词检查升级等级；信任其 T3 标签前，需要独立审计自定义公理及导入依赖。
-- **证据绑定仍有缺口。** [`verify_run.py`](../lean_eval/fde/verify_run.py) 还需要确认合同、输入、bundle 和交付文件属于同一次执行。[`contract.py`](../lean_eval/fde/contract.py) 目前只比较规则名称，无法发现同名规则的含义发生变化。
+- **证明范围。** [`fde/proof.py`](../lean_eval/fde/proof.py) 在独立进程导入本次编译结果，检查声明的传递公理依赖，允许 `propext`、`Quot.sound`、`Classical.choice`。仍需人工审查命题含义，并信任本地工具链和运行环境。
+- **证据来源。** [`verify_run.py`](../lean_eval/fde/verify_run.py) 复核文件摘要。旧运行缺少合同绑定时返回 `unknown`，需重新生成。摘要不认证提交者，不能防止整套本地记录被一起替换。[`contract.py`](../lean_eval/fde/contract.py) 比较规则名称，仍可能漏掉同名规则弱化。
 - **执行与展示检查有限。** 运行器提供临时目录、超时和资源限制，没有操作系统级文件或网络隔离。样例表格通过后，其他页面仍可能与它矛盾。图表、语言和渲染尚未独立核实。
 - **不能从演示推断泛化。** 两轮自纠偏 demo 使用预设响应；随机 Python↔SQL 差分检查说明限定生成范围内的实现一致性，不是 Agent 成功率、真实业务代表性或统计置信结论。
 
@@ -101,7 +114,7 @@ python scripts/leval.py llm-propose \
 
 | 优先级 | 下一项验收目标 |
 | --- | --- |
-| **1 · 先让裁判可靠** | 拒绝过期证据、合同不匹配和不支持的规格修改。审计定理依赖，为每次误接受补回归反例。 |
+| **1 · 独立验证裁判** | 先用外部构造的错误交付与正确交付做盲测，比较总额、模型评审与合同检查。复核同名规则被弱化的案例。 |
 | **2 · 扩展数据合同** | 增加按实体取样、复合键和跨期规则，扩展前继续保持逐项对账和口径确认。 |
 | **3 · 检验跨业务的需求理解** | 在未见过的表结构上实测模型，分别记录漏问、误问、错误口径和审查后通过率。 |
 | **4 · 接入多业务与真实 Agent** | 固定公开 benchmark 子集，扩展库存/订阅/客服场景，独立采集工具 trace，检查真实交付与 PPT 渲染。 |

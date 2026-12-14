@@ -68,7 +68,7 @@ python -m lean_eval data-contract check \
 | 表内数据和交付数值对吗？ | 原表 Python 与统一视图 SQLite 对算，再逐项检查对象集合、字段集合和整数值 | `bundle/validation.json`、`diff.json`、`reference.json`、`evaluation_contract.json`、`controls.json` |
 | 逐行加减再汇总，与分别汇总后加减等价吗？ | 对已按相同对象和单位对齐的整数对，Lean 证明两条算术恒等式 | [MetricTotals.lean](../formal/TaskLib/Algebra/MetricTotals.lean)、`bundle/verification_plan.json` |
 
-表内省略目录的文件都在 `bundle/` 下。`verification_plan.json` 将每条运行检查关联到反例，为适用的派生指标列出定理和前提。生成合同不会调用 Lean。运行 `lean formal/TaskLib/Algebra/MetricTotals.lean` 可单独检查定理。它们不能证明字段映射、SQL、业务意图或真实 Agent 的执行正确。
+表内省略目录的文件都在 `bundle/` 下。`verification_plan.json` 将每条运行检查关联到反例，为适用的派生指标列出定理和前提。默认生成合同不调用 Lean。使用 `chat --lean` 时，问答恢复后保留该选择，确认口径后会用 Lean 检查参考行和派生公式。验收时必须再次核验。见[严格验收与反例实验](14-data-contract.md#strict-and-probe)。
 
 `check` 会校验合同和随附证据的摘要。需要核对外部留存的合同版本时，用 `--expect-hash` 传入可信记录中的合同摘要。`--reviewer` 只是本地确认来源标签，无身份认证。`session.json` 包含本地路径，会话和报告也可能含业务信息，请按数据权限保存。
 
