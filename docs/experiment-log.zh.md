@@ -42,7 +42,7 @@ bash scripts/run_fde_m3_demo.sh
 
 产物位于 `formalized/fde_sales_demo/` 和 `formalized/fde_sales_demo-m3/`。规格脚本会重建其 demo 目录，并重新生成 `docs/12-fde-spec-implementation.html`；需要保留旧运行时，请在临时检出副本中执行。M3 脚本在合同已存在时会复用它。
 
-随附适配器是**确定性的 Python 程序**，并非自主调用模型的业务 Agent。trace 和审批/外发事件由适配器自己记录；demo 没有独立观测或授权真实外发。PPTX 检查读取文本与数字，尚未验证渲染效果。
+随附适配器是**确定性的 Python 程序**。它自行记录执行过程，模拟审批和外发，没有实际向外发送报告。PPTX 检查读取文本、数字和原生表格，尚未验证渲染效果。
 
 <details>
 <summary><strong>可选：模型生成 FDE 提案</strong></summary>
@@ -64,6 +64,15 @@ python scripts/leval.py llm-propose \
 <a id="current-evidence"></a>
 ## 当前验证记录
 
+### 2026-12-13 · 销售报告少一行会怎样
+
+本地使用 Python 3.12.6 和 Lean 4.35.0 运行全部 **169 项测试，全部通过，无跳过**。未调用模型 API。[手记与对照结果](journey/02-the-missing-region.md)记录了完整交付与六份错误交付。另有 [12 项针对性测试](../tests/test_fde_m3.py)，使用最小幻灯片 XML 验证分组、表格和回执处理。两类检查有重叠，不合并计算检出率。
+
+- [按原表核对名单](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/43fc9ea)后，缺失、多余和错误分组分别列出。没有对应检查器的合同条目返回 `unknown`。Lean 命题 `Sales.totals_do_not_determine_coverage` 证明加一个新零值分组不改变三列合计，单独查询该定理的公理依赖得到 `[propext]`。
+- [逐行核对演示文稿](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/9745229)使用样例的 `key / cur / prev / delta / growth` 原生表头、整数分和分数字符串。上期为零时，分析文件要求显式 `null`，表格接受空白或 `Undefined`。其他检查均通过但没有识别出支持的表头时，R5 返回 `unknown`。
+
+### 2026-12-12 · 修复前的基线
+
 本地复核于 **2026-12-12**，使用 Python 3.12.6 和 Lean 4.35.0。下方旧 FDE 审查基于 [`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f)。本次没有调用模型 API。
 
 | 检查 | 实际结果 | 能说明什么 |
@@ -83,8 +92,8 @@ python scripts/leval.py llm-propose \
 
 - **形式模型与真实执行分开。** Lean 检查已定义模型中的命题，不会自动保证需求理解、CSV/PPTX 提取、Python 执行或适配器自报 trace 符合现实。
 - **证明升级尚需补强。** 通用 Lean task 后端已有公理审计，但 [`fde/proof.py`](../lean_eval/fde/proof.py) 目前按编译和关键词检查升级等级；信任其 T3 标签前，需要独立审计自定义公理及导入依赖。
-- **运行验收尚需负向控制。** [`verify_run.py`](../lean_eval/fde/verify_run.py) 需要补齐分组完整性和合同、输入、bundle、产物的绑定；[`contract.py`](../lean_eval/fde/contract.py) 目前比较规则名称，尚未比较规则含义。
-- **执行与展示检查有限。** 运行器提供临时目录、超时和资源限制，没有操作系统级文件/网络隔离。PPTX 目前主要检查数字是否出现；页面语义、图表正确性、语言和渲染检查尚不完整。
+- **证据绑定仍有缺口。** [`verify_run.py`](../lean_eval/fde/verify_run.py) 还需要确认合同、输入、bundle 和交付文件属于同一次执行。[`contract.py`](../lean_eval/fde/contract.py) 目前只比较规则名称，无法发现同名规则的含义发生变化。
+- **执行与展示检查有限。** 运行器提供临时目录、超时和资源限制，没有操作系统级文件或网络隔离。样例表格通过后，其他页面仍可能与它矛盾。图表、语言和渲染尚未独立核实。
 - **不能从演示推断泛化。** 两轮自纠偏 demo 使用预设响应；随机 Python↔SQL 差分检查说明限定生成范围内的实现一致性，不是 Agent 成功率、真实业务代表性或统计置信结论。
 
 <a id="next-steps"></a>
@@ -92,7 +101,7 @@ python scripts/leval.py llm-propose \
 
 | 优先级 | 下一项验收目标 |
 | --- | --- |
-| **1 · 先让裁判可靠** | 拒绝漏分组、过期证据、未知检查项和合同不匹配；审计定理依赖；拒绝不支持的规格修改。每个已发现误接受都成为回归反例。 |
+| **1 · 先让裁判可靠** | 拒绝过期证据、合同不匹配和不支持的规格修改。审计定理依赖，为每次误接受补回归反例。 |
 | **2 · 扩展数据合同** | 增加按实体取样、复合键和跨期规则，扩展前继续保持逐项对账和口径确认。 |
 | **3 · 检验跨业务的需求理解** | 在未见过的表结构上实测模型，分别记录漏问、误问、错误口径和审查后通过率。 |
 | **4 · 接入多业务与真实 Agent** | 固定公开 benchmark 子集，扩展库存/订阅/客服场景，独立采集工具 trace，检查真实交付与 PPT 渲染。 |

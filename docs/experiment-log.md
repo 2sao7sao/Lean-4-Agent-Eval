@@ -42,7 +42,7 @@ bash scripts/run_fde_m3_demo.sh
 
 Outputs go to `formalized/fde_sales_demo/` and `formalized/fde_sales_demo-m3/`. The spec script resets its demo output directory and regenerates `docs/12-fde-spec-implementation.html`; use it in a disposable checkout if preserving earlier runs. The M3 script reuses a frozen demo contract when one already exists.
 
-The supplied adapter is a **deterministic Python program**, not an autonomous LLM agent. Its trace and approval/send events are adapter-authored; the demo does not independently observe or authorize a real external send. PPTX extraction checks text and numbers, not rendered appearance.
+The supplied adapter is a **deterministic Python program**. It records its own trace and simulates approval and delivery. It sends no report externally. PPTX extraction reads text, numbers and native tables. Rendered appearance remains unchecked.
 
 <details>
 <summary><strong>Optional: model-generated FDE proposals</strong></summary>
@@ -64,6 +64,15 @@ This is an optional network call. The 2026-12-11 review did not call a provider 
 <a id="current-evidence"></a>
 ## Current evidence
 
+### 2026-12-13 · A missing row in a sales report
+
+All **169 tests passed locally with no skips** on Python 3.12.6 and Lean 4.35.0. No model API was called. The [build journal in Chinese](journey/02-the-missing-region.md) describes a valid delivery and six faulty ones. The [12 focused tests](../tests/test_fde_m3.py) use minimal slide XML to check group coverage, slide rows and receipts. These checks overlap and do not provide a detection rate for real agents.
+
+- [Input-derived groups](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/43fc9ea) expose missing, extra and incorrect rows. Unimplemented checks return `unknown`. Lean proves in `Sales.totals_do_not_determine_coverage` that adding a fresh zero group leaves all three totals unchanged. An independent `#print axioms` query for this theorem reported `[propext]`.
+- [Slide checks](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/9745229) support the example's native `key / cur / prev / delta / growth` tables, integer minor units and fraction strings. A zero base requires explicit `null` in JSON and a blank cell or `Undefined` on the slide. R5 returns `unknown` when the other checks pass but the table header is unrecognized.
+
+### 2026-12-12 · Baseline before the fixes
+
 Local regression ran on **2026-12-12** with Python 3.12.6 and Lean 4.35.0. The earlier FDE audit refers to [`956ee9f`](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/956ee9f). No model API was called.
 
 | Check | Observed result | What it establishes |
@@ -83,8 +92,8 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 
 - **Formal model vs. runtime:** Lean checks statements in a defined model. It does not establish that natural-language intent, CSV/PPTX extraction, Python execution, or an adapter-written trace faithfully represents reality.
 - **Proof promotion needs hardening:** the generic Lean task backend audits axioms, but [`fde/proof.py`](../lean_eval/fde/proof.py) currently promotes on compilation and keyword checks. Imported dependencies and custom axioms need independent auditing before trusting its T3 label.
-- **Runtime acceptance needs negative controls:** [`verify_run.py`](../lean_eval/fde/verify_run.py) needs complete-group validation and end-to-end contract/input/bundle/artifact binding. [`contract.py`](../lean_eval/fde/contract.py) compares rule names rather than their meaning.
-- **Execution and presentation:** the runner uses a temporary directory, timeout and resource limits, without OS-level filesystem/network confinement. PPTX checks currently match extracted numbers; page semantics, chart correctness, language and rendering remain incomplete.
+- **Evidence binding remains incomplete.** [`verify_run.py`](../lean_eval/fde/verify_run.py) still needs to establish that the contract, input, bundle and artifacts belong to the same run. [`contract.py`](../lean_eval/fde/contract.py) only compares rule names and can miss changes to their meaning.
+- **Execution and presentation have limits.** The runner uses a temporary directory, a timeout and resource limits without OS-level filesystem or network confinement. Other slides can contradict a correctly matched table. Chart correctness, language and rendering remain unchecked.
 - **Learning and generalization:** two-round correction demos use scripted responses. Random Python↔SQL differential checks test implementation agreement within their generator, not agent success rates, business representativeness, or statistical confidence over real tasks.
 
 <a id="next-steps"></a>
@@ -92,7 +101,7 @@ The earlier M2 implementation (`55` scenarios / `60` grader controls) is preserv
 
 | Priority | Next acceptance target |
 | --- | --- |
-| **1 · Make the checker trustworthy** | Reject missing groups, stale evidence, unknown checks and mismatched contracts; audit theorem dependencies; reject unsupported specification changes. Keep each discovered false accept as a regression. |
+| **1 · Make the checker trustworthy** | Reject stale evidence, mismatched contracts and unsupported specification changes. Audit theorem dependencies. Keep each discovered false accept as a regression. |
 | **2 · Extend data contracts** | Add entity-based sampling, composite keys, and period attribution while preserving reconciliation and review. |
 | **3 · Evaluate intake on new schemas** | Run real model proposals on held-out schemas. Track missed questions, unnecessary questions, wrong assumptions and acceptance after review. |
 | **4 · Validate across domains and actual agents** | Pin public benchmark subsets, add inventory/subscription/support scenarios, independently collect tool traces, and check real deliverables and PPT rendering. |

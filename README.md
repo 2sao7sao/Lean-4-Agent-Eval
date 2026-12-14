@@ -4,6 +4,7 @@
   <a href="README.zh.md">中文</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#quick-start">Demo</a> ·
+  <a href="docs/journey/README.md">Build journal (中文)</a> ·
   <a href="#build-together"><strong>Build with me</strong></a>
 </p>
 
@@ -72,7 +73,7 @@ Reply `每箱12件` (12 pieces per box). Review the proposed rule and enter `确
 
 </details>
 
-**Research limits.** Offline dialogue covers two example schemas. The separate sales-to-PPT checker has known false accepts. Public benchmarks and real agent performance are still open questions. [Results and limitations](docs/experiment-log.md#boundaries).
+**Research limits.** Offline dialogue covers two example schemas. The sales demo now checks each row of its PowerPoint table. Chart rendering and real agent performance remain open questions. [What can still slip through](docs/experiment-log.md#boundaries).
 
 <a id="build-together"></a>
 

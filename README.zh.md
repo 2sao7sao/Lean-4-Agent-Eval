@@ -4,6 +4,7 @@
   <a href="README.md">English</a> ·
   <a href="#how-it-works">怎么做</a> ·
   <a href="#quick-start">亲手试试</a> ·
+  <a href="docs/journey/README.md">项目手记</a> ·
   <a href="#build-together"><strong>一起长期共建</strong></a>
 </p>
 
@@ -74,7 +75,9 @@ python3 -m lean_eval data-contract chat \
 
 </details>
 
-**目前的边界。** 离线对话支持两种样例表结构。独立的销售转 PPT 流程仍有误判通过的情况。公开基准和真实 Agent 的表现还没有得到验证。[查看实验和已知问题](docs/experiment-log.zh.md#boundaries)。
+**目前的边界。** 离线对话支持两种样例表结构。销售转 PPT 样例已能逐行核对表格。公开基准、图表渲染和真实 Agent 的表现还有待验证。[查看实验和已知问题](docs/experiment-log.zh.md#boundaries)。
+
+**项目手记** · [删掉北区，报告居然通过了。你能用十秒钟发现问题吗？](docs/journey/02-the-missing-region.md)
 
 <a id="build-together"></a>
 
