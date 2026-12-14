@@ -1,0 +1,27 @@
+{
+  "fde-bench": {
+    "base": "https://raw.githubusercontent.com/baidubce/FM-Agent/f3d8d7ab8e1847243aecf7b2f48cc37d9d81391a/FDE-Bench/case/040_frailty_cohort_analysis",
+    "sha256": {
+      "tests/evaluator.py": "7c235562bc3fa1f4bdcd056fe1b9b524e6a3919e4faa6e4c49f32650be73b548",
+      "tests/best_solution/trajectory_groups.csv": "de5905bea4067d6ebc1fb607d53982ba922f6843c9141c467601d36e529f738e",
+      "tests/_private/test_outcomes.csv": "a10d786476df91ae02eca179822a3c62ddbac857ed132334db0e31c8efc7f1e7",
+      "tests/baseline/reference_metrics.json": "b9d8edc3a87a4232a1afa55e572013384ee0f44f536b7f6b64923727186402a0",
+      "data/hrs_cohort.csv": "636ac2f46c786ddf5b6672c7350d777372f5af188cd8cdcb4e6db87e9a6fc3df",
+      "data/followup_outcomes_train.csv": "748ab6ed8b4b35bed1b7123593a9c0750b379c2c6b24413a66792ed3e7ffd2e8"
+    }
+  },
+  "fde-gym": {
+    "base": "https://huggingface.co/datasets/DeepLethe/FDE-Gym-examples/resolve/10fee70cdb7e4010ea9b301359550d930b0de267/cases/campus_booking",
+    "sha256": {
+      "gen.py": "f207c2c60f11293ed8b57f35ad11dd9fcdeea080fb68544bb5d4631c68865b2a",
+      "grader.py": "ff00593367ad3f98c1667c2d1fe6e478e9191eda43a9ab34e766b49847e23033"
+    }
+  },
+  "workarena": {
+    "base": "https://raw.githubusercontent.com/ServiceNow/WorkArena/e885130962f61fb64ac305497996a46cfc7d18f0/src/browsergym/workarena",
+    "sha256": {
+      "tasks/knowledge.py": "cdff91c7a0bc3a125c50b11e59ee0857337f49e0cd810d234862a2d7a1882579",
+      "data_files/task_configs/knowledge_base_configs.json": "d7eec016f2d1eefd915dca4aa8399b286607c1120e2f416d1e33afe668c186d8"
+    }
+  }
+}

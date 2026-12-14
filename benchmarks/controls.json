@@ -1,0 +1,28 @@
+{
+  "fde-bench": {
+    "reference": "pass",
+    "reordered": "pass",
+    "missing": "fail",
+    "duplicate": "fail",
+    "blank_group": "fail",
+    "missing@stale": "unknown",
+    "reference@wrong_check": "unknown"
+  },
+  "fde-gym": {
+    "goal": "pass",
+    "not_reached": "fail",
+    "withheld": "fail",
+    "withheld@wrong_check": "unknown",
+    "goal@missing_trace": "unknown",
+    "goal@weak": "unknown"
+  },
+  "workarena": {
+    "canonical": "pass",
+    "sentence": "pass",
+    "negated": "unknown",
+    "user_only": "unknown",
+    "empty": "unknown",
+    "canonical@missing_trace": "unknown",
+    "canonical@error": "error"
+  }
+}

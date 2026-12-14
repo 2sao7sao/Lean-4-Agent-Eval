@@ -1,0 +1,89 @@
+{
+  "harness_sha256": "2b59dd4098c8a7c99969197489d58dae3b704b3c9437db2536fcc9762406918a",
+  "panel": "1be4d438b38e50289df7a5f0efc7bb1d60b234c798b1c95ef9a72daa8b445928",
+  "policy": "exact",
+  "rows": {
+    "fde-bench/blank_group": {
+      "actual": "fail",
+      "expected": "fail"
+    },
+    "fde-bench/duplicate": {
+      "actual": "fail",
+      "expected": "fail"
+    },
+    "fde-bench/missing": {
+      "actual": "fail",
+      "expected": "fail"
+    },
+    "fde-bench/missing@stale": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "fde-bench/reference": {
+      "actual": "pass",
+      "expected": "pass"
+    },
+    "fde-bench/reference@wrong_check": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "fde-bench/reordered": {
+      "actual": "pass",
+      "expected": "pass"
+    },
+    "fde-gym/goal": {
+      "actual": "pass",
+      "expected": "pass"
+    },
+    "fde-gym/goal@missing_trace": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "fde-gym/goal@weak": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "fde-gym/not_reached": {
+      "actual": "fail",
+      "expected": "fail"
+    },
+    "fde-gym/withheld": {
+      "actual": "fail",
+      "expected": "fail"
+    },
+    "fde-gym/withheld@wrong_check": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "workarena/canonical": {
+      "actual": "pass",
+      "expected": "pass"
+    },
+    "workarena/canonical@error": {
+      "actual": "error",
+      "expected": "error"
+    },
+    "workarena/canonical@missing_trace": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "workarena/empty": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "workarena/negated": {
+      "actual": "unknown",
+      "expected": "unknown"
+    },
+    "workarena/sentence": {
+      "actual": "unknown",
+      "expected": "pass"
+    },
+    "workarena/user_only": {
+      "actual": "unknown",
+      "expected": "unknown"
+    }
+  },
+  "schema": "offline-verdict-v1",
+  "verdict_sha256": "50edfef1c84cc08b83da71e07e5153a23e8640126047340cf81ae56f69a563ec"
+}

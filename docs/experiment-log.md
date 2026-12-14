@@ -4,6 +4,25 @@
 
 Results refer to the revisions and environments listed below. Run commands from the repository root.
 
+<a id="iteration"></a>
+## What changed between releases?
+
+2026-12-13 · [Reproduce](../benchmarks/README.md) · [Source pins](../benchmarks/sources.json) · [Observations](../benchmarks/panel.json) · [Local targets](../benchmarks/controls.json)
+
+**Native scoring.** Python 3.12.6, NumPy 1.26.4 and pandas 2.3.2. A fresh download of ten hash-checked inputs and a cache-only replay produced identical aggregates. No model, browser or ServiceNow session ran.
+
+| Source | Slice | Observed | Still open |
+| --- | --- | --- | --- |
+| [FDE-Bench](https://github.com/baidubce/FM-Agent/tree/main/FDE-Bench) | Case 040 file evaluator | Reference and reversed CSV valid, both quality 1.0. Missing row, duplicate and blank group invalid. | Customer simulation, clarification targets, independent delivery |
+| [FDE-Gym](https://github.com/deeplethe/fde-gym) | [Campus booking](https://huggingface.co/datasets/DeepLethe/FDE-Gym-examples), seeded state | 9 goals already met, 43 not reached, 30 withheld. Unchanged KPI −21, matching the published baseline. | Deployed app, dialogue and KPI lift |
+| [WorkArena](https://github.com/ServiceNow/WorkArena) | Knowledge search validation method, five message forms per configuration | All 1,000 accepted each of the canonical, affirmative and negated forms. Empty and user-only messages returned zero and remained nonterminal. | Browser actions, captured trace and instance state |
+
+**Verdict replay.** We collapsed uniform outcomes and added receipt interventions for 20 local controls. Swapping only the Python verdict core from [bb562c8](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/bb562c8) to the current revision changed matches from 5/7 to 7/7, 5/6 to 6/6 and 6/7 to 6/7 respectively. Three improvements exercise two known fixes. The [Lean theorem](../formal/Lean4AgentEval/VerdictV2.lean) covers stale contract identity within its formal model. These controls cannot measure agent performance or generalization.
+
+**Open trade-off.** Trusting a positive reward accepts the negation. Exact matching sends it to review and also abstains on a correct full sentence. Both policies score 6/7. The comparison flags the lost case even at equal totals. Local `make verify` passed 196 tests and the sales theorem audit. The end-to-end sales demo passed separately.
+
+**Next experiment.** Fix independently captured outputs and labels to compare evaluators. Freeze the grader to compare agents in a separate series. Group clarification, trace, delivery and outcome by development and held-out task. [Trend tests](../tests/test_benchmarks.py) use synthetic histories. The tool checks submitted records and fingerprints. Actual agent trajectories and real budget adherence remain unverified.
+
 <a id="business-coverage"></a>
 ## Business coverage and public benchmarks
 
@@ -15,7 +34,7 @@ Results refer to the revisions and environments listed below. Run commands from 
 | Complex SQL workflows | [Spider 2.0](https://spider2-sql.github.io/) | Researched; task versions and environments remain to be pinned. |
 | Multi-step business analysis | [DABstep](https://huggingface.co/datasets/adyen/DABstep) | Researched; independently verifiable tasks remain to be selected. |
 
-These public benchmarks have **not been run** in this project. Table discovery, query correctness, business semantics, and useful delivery require separate evidence. Report synthetic controls, public tasks, and real business samples separately. See the [experiment matrix and integration rules](13-data-grounded-evaluation.md#7-多业务验证与公开-benchmark).
+The public datasets in this table remain untested. Table discovery, query correctness, business semantics and useful delivery require separate evidence. See the [experiment matrix and integration rules](13-data-grounded-evaluation.md#7-多业务验证与公开-benchmark).
 
 <a id="sales-to-ppt"></a>
 ## Sales analysis → PPT delivery

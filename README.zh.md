@@ -77,7 +77,9 @@ python3 -m lean_eval data-contract chat \
 
 </details>
 
-**目前的边界。** 离线对话支持两种样例表结构。销售转 PPT 样例已能逐行核对表格。公开基准、图表渲染和真实 Agent 的表现还有待验证。[查看实验和已知问题](docs/experiment-log.zh.md#boundaries)。
+**怎么知道验收器有没有进步？** 在 WorkArena 的一项知识库检查里，“答案是 X”和“答案不是 X”都拿了满分。我们把它和 FDE-Bench、FDE-Gym 的样例一起留下来，[每次改版都用同一套题复查](docs/experiment-log.zh.md#iteration)。
+
+**目前的边界。** 三个外部基准只做了局部离线回放。离线对话支持两种样例表结构，销售转 PPT 样例能逐行核对表格。图表渲染和真实 Agent 的表现还有待验证。[查看实验和已知问题](docs/experiment-log.zh.md#boundaries)。
 
 <details>
 <summary><strong>从哪个入口开始？怎么完整验证项目？</strong></summary>

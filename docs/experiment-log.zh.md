@@ -4,6 +4,33 @@
 
 以下记录保留了各次实验的运行环境和验证范围。命令均在仓库根目录运行。
 
+<a id="iteration"></a>
+## 每次改版，哪些判断变了？
+
+2026-12-13 · [为什么两个版本都是 6 分](journey/04-same-score.md) · [复现说明](../benchmarks/README.md) · [输入版本](../benchmarks/sources.json) · [汇总结果](../benchmarks/panel.json)
+
+**先让外部评分器给固定样本判分。** Python 3.12.6，NumPy 1.26.4，pandas 2.3.2。首次下载 10 个文件，逐个校验 SHA-256，随后断开下载步骤用本地缓存重跑，汇总一致。没有调用模型、连接 ServiceNow 或把参考答案交给 Agent。
+
+| 来自哪里 | 实际跑过什么 | 观察结果 | 还缺什么 |
+| --- | --- | --- | --- |
+| [FDE-Bench](https://github.com/baidubce/FM-Agent/tree/main/FDE-Bench) | 案例 040 的文件评分器，参考 CSV 加四种改动 | 原版和逆序版有效，质量分均为 1.0。缺行、重复、分组为空均无效。 | 客户模拟、隐藏需求的澄清、独立 Agent 交付 |
+| [FDE-Gym](https://github.com/deeplethe/fde-gym) | [校园预约](https://huggingface.co/datasets/DeepLethe/FDE-Gym-examples)初始状态下的 82 个场景 | 后台不变，9 个已满足，43 个未达成，30 个应办未办。9 × 1 + 43 × 0 − 30 × 1 = **−21**，符合上游基线。 | 实际部署后相同场景的增量，真实对话及违规操作 |
+| [WorkArena](https://github.com/ServiceNow/WorkArena) | 单独执行知识库问答类的 `validate`，1,000 条配置各送入 5 种消息 | 标准答案、肯定句、否定句各有 1,000 次奖励 1。空答和只有用户发言各有 1,000 次奖励 0，任务仍未结束。 | 浏览器操作、独立过程记录和真实实例的最终状态 |
+
+**再看我们的裁决。** 将同类观察合为一项，另加过期证据、检查项放错、缺少操作记录等干预，共 [20 项本地检查](../benchmarks/controls.json)。同一适配器、同一组标签，只换 [bb562c8](https://github.com/2sao7sao/Lean-4-Agent-Eval/commit/bb562c8) 和本轮的 Python 裁决核心。分组匹配数依次为 5/7 → 7/7、5/6 → 6/6、6/7 → 6/7。三处变化来自两类已知修复。它们不能折算成外部基准得分或泛化能力。Lean 的[过期回执定理](../formal/Lean4AgentEval/VerdictV2.lean)只覆盖模型内的合同身份规则。
+
+**尚未解决的一项。** 只信正奖励会放过否定句。要求整条回答与某个可接受答案一致，会让否定句进入复核，也会把正确的完整肯定句送去复核。两种办法都是 6/7。报告同时列出修复和退步，保留 `unknown`、`error`。本轮另跑 `make verify`，196 项测试通过，销售领域定理公理审计及端到端演示通过。
+
+```bash
+python3 -m benchmarks.replay --baseline historical
+python3 -m benchmarks.replay --out reports/v1.json
+# 改版后另存下一份快照
+python3 -m benchmarks.replay --baseline reports/v1.json --out reports/v2.json
+python3 -m benchmarks.trend reports/v1.json reports/v2.json
+```
+
+**下一次检验。** 先锁住同一批 Agent 的回答、操作和交付物，独立标注每个要求，比较不同版本的验收器。再冻结判卷办法，只改变 Agent，检查哪些任务从失败走向成功。开发题和留出题按完整任务隔开，分别看澄清、操作、交付、业务结果。相同任务换随机种子仍算同一任务的重复观察。[跨版本工具](../benchmarks/trend.py)已用合成记录检查复发、预算指纹变化和题目泄漏，尚未收集真实 Agent 的多轮数据。工具只能核对提交的记录和摘要，无法确认外部系统实际遵守预算。
+
 <a id="business-coverage"></a>
 ## 多业务与公开测试集
 
@@ -15,7 +42,7 @@
 | 复杂 SQL 工作流 | [Spider 2.0](https://spider2-sql.github.io/) | 已调研；待固定任务版本与环境。 |
 | 多步业务分析 | [DABstep](https://huggingface.co/datasets/adyen/DABstep) | 已调研；待选择能独立核验的任务。 |
 
-尚未运行上述公开 benchmark。发现可关联表、SQL 结果正确、业务指标合理、交付有用是不同层次；需要分别评估。合成反例、公开任务和真实业务样本的成绩也应分别报告。见[实验矩阵与接入规则](13-data-grounded-evaluation.md#7-多业务验证与公开-benchmark)。
+本表的公开数据基准仍待运行。发现可关联表、SQL 结果正确、业务指标合理、交付有用需要分别评估。见[实验矩阵与接入规则](13-data-grounded-evaluation.md#7-多业务验证与公开-benchmark)。
 
 <a id="sales-to-ppt"></a>
 ## 销售数据分析到 PPT

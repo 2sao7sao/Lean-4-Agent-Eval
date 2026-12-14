@@ -95,7 +95,9 @@ This is a development build under the [MIT license](LICENSE). The CLI version co
 
 </details>
 
-**Research limits.** Offline dialogue covers two example schemas. The sales demo checks native PowerPoint tables from a deterministic adapter. Public benchmarks, chart rendering and real agent performance remain open questions. [What can still slip through](docs/experiment-log.md#boundaries).
+**Can we tell if the evaluator improves?** “The answer is X” and “The answer is **not** X” both got full credit in a WorkArena knowledge check. [Replay the experiment](docs/experiment-log.md#iteration) and compare versions on fixed FDE-Bench, FDE-Gym and WorkArena controls.
+
+**Research limits.** These are offline checks. Dialogue covers two example schemas. The sales demo checks native PowerPoint tables from a deterministic adapter. Chart rendering and real agent performance remain open questions. [What can still slip through](docs/experiment-log.md#boundaries).
 
 <a id="build-together"></a>
 

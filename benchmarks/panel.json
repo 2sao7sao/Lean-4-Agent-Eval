@@ -1,0 +1,51 @@
+{
+  "fde-bench": {
+    "blank_group": {
+      "quality": 0.0,
+      "valid": 0
+    },
+    "duplicate": {
+      "quality": 0.0,
+      "valid": 0
+    },
+    "missing": {
+      "quality": 0.0,
+      "valid": 0
+    },
+    "reference": {
+      "quality": 1.0,
+      "valid": 1
+    },
+    "reordered": {
+      "quality": 1.0,
+      "valid": 1
+    }
+  },
+  "fde-gym": {
+    "ordered_labels_sha256": "ac6b7489319c958ecb4f6f43d881b2d85669b9b7b34fdd7196044a15a8f35344",
+    "outcomes": {
+      "goal": 9,
+      "not_reached": 43,
+      "withheld": 30
+    },
+    "unchanged_kpi": -21
+  },
+  "sources_sha256": "b429e268dea3e258323368c035c047e5f9386286f05e5aabd80d719fbd152904",
+  "workarena": {
+    "configs": 1000,
+    "exact": {
+      "canonical": 1000,
+      "empty": 0,
+      "negated": 0,
+      "sentence": 0,
+      "user_only": 0
+    },
+    "reward_one": {
+      "canonical": 1000,
+      "empty": 0,
+      "negated": 1000,
+      "sentence": 1000,
+      "user_only": 0
+    }
+  }
+}
