@@ -132,14 +132,25 @@ def verification_plan(plan, fields):
     }
 
 
-def contract(out, plan, result_key, ref, snapshot_id, intake=None):
+def contract(out, plan, result_key, ref, snapshot_id, intake=None, *, lean=False):
     evidence = EVIDENCE
+    if lean:
+        from .lean_check import verify
+        checked = verify(ref, ref, plan["derived"])
+        if not checked["accepted"]:
+            raise ValueError("Lean 拒绝参考结果，不能生成合同")
+        write_json(out / "lean_check.json", checked)
+        evidence += ("lean_check.json",)
     if intake is not None:
         write_json(out / "intake.json", intake)
-        write_json(out / "verification_plan.json", verification_plan(plan, list(next(iter(ref.values())))))
+        verification = verification_plan(plan, list(next(iter(ref.values()))))
+        if lean:
+            verification.update(lean_executed_during_build=True, lean_evidence="lean_check.json",
+                                lean_checker="DataContract.accepts", require_lean_at_check=True)
+        write_json(out / "verification_plan.json", verification)
         evidence += CHAT_EVIDENCE
     body = {
-        "schema": "data-eval.v1", "snapshot_id": snapshot_id, "goal": plan["goal"],
+        "schema": "data-eval.v2" if lean else "data-eval.v1", "snapshot_id": snapshot_id, "goal": plan["goal"],
         "scope": plan["scope"], "reviewed_by": plan["reviewed_by"], "unit": plan["unit"],
         "result_key": result_key, "format": "json_object_keyed_by_id",
         "evidence_class": "runtime_check", "requirements": criteria(list(next(iter(ref.values())))),
@@ -147,10 +158,13 @@ def contract(out, plan, result_key, ref, snapshot_id, intake=None):
     }
     if intake is not None:
         body["intake"] = "chat.v1"
+    if lean:
+        body["lean_executed_during_build"] = True
+        body["require_lean_at_check"] = True
     return {**body, "contract_hash": sha256_obj(body)}
 
 
-def check(bundle, candidate_path, expected_hash=None):
+def verified_bundle(bundle, expected_hash=None):
     obj = load(bundle / "evaluation_contract.json")
     if not isinstance(obj, dict):
         raise ValueError("合同格式错误")
@@ -158,7 +172,14 @@ def check(bundle, candidate_path, expected_hash=None):
     if digest != sha256_obj(obj) or (expected_hash is not None and expected_hash != digest):
         raise ValueError("合同摘要不一致")
     evidence = EVIDENCE + (CHAT_EVIDENCE if obj.get("intake") == "chat.v1" else ())
-    if obj.get("schema") != "data-eval.v1" or obj.get("intake") not in (None, "chat.v1") or obj.get("evidence_sha256") != {
+    strict = obj.get("schema") == "data-eval.v2"
+    if strict:
+        if obj.get("require_lean_at_check") is not True or obj.get("lean_executed_during_build") is not True:
+            raise ValueError("严格合同缺少 Lean 要求")
+        evidence += ("lean_check.json",)
+    elif obj.get("schema") != "data-eval.v1" or "require_lean_at_check" in obj:
+        raise ValueError("合同版本未知或随附证据已变化")
+    if obj.get("intake") not in (None, "chat.v1") or obj.get("evidence_sha256") != {
             name: sha256_file(bundle / name) for name in evidence}:
         raise ValueError("合同版本未知或随附证据已变化")
     ref = load(bundle / "reference.json")
@@ -168,8 +189,15 @@ def check(bundle, candidate_path, expected_hash=None):
     if (not fields or obj.get("requirements") != criteria(fields) or not compare(ref, ref)["match"]
             or any(row.keys() != set(fields) for row in ref.values())):
         raise ValueError("参考结果或验收规则不完整")
+    return digest, ref, strict
+
+
+def check(bundle, candidate_path, expected_hash=None, *, lean=False):
+    digest, ref, strict = verified_bundle(bundle, expected_hash)
+    fields = list(next(iter(ref.values())))
     try:
-        diff = compare(ref, load(candidate_path))
+        candidate = load(candidate_path)
+        diff = compare(ref, candidate)
     except ValueError as exc:
         return {"verdict": "FAIL", "contract_hash": digest, "reason": str(exc)}
     invalid_row = any(c["issue"] == "invalid_row" for c in diff["changes"])
@@ -180,5 +208,16 @@ def check(bundle, candidate_path, expected_hash=None):
     for label in fields:
         checks["exact." + label] = (checks["keys"] and not invalid_row and
                                     not any(c.get("field") == label for c in diff["changes"]))
-    return {"verdict": "PASS" if diff["match"] else "FAIL", "contract_hash": digest,
-            "checks": checks, "diff": diff}
+    result = {"verdict": "PASS" if diff["match"] else "FAIL", "contract_hash": digest,
+              "checks": checks, "diff": diff}
+    if strict or lean:
+        if not all(isinstance(r, dict) and all(type(v) is int for v in r.values()) for r in candidate.values()):
+            result["lean"] = {"status": "INVALID_INPUT", "executed": False}
+            return result
+        from .lean_check import verify
+        files = load(bundle / "lean_check.json")["files"] if strict else None
+        proof = verify(ref, candidate, load(bundle / "data_contract.json")["derived"], files)
+        if proof["accepted"] != diff["match"]:
+            raise ValueError("Python 与 Lean 判定不一致，停止验收")
+        result["lean"] = {**proof, "executed": True}
+    return result

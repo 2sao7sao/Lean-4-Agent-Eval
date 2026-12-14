@@ -60,6 +60,17 @@ class DataChatTest(unittest.TestCase):
         self.assertTrue(plan["runtime_checks"])
         self.assertEqual(plan["human_review"]["reviewer"], "fixture")
 
+    def test_strict_chat_resumes_with_lean_required(self):
+        if not find_lean({}):
+            self.skipTest("Lean unavailable")
+        self.assertEqual(self.talk({**self.config(), "lean": True}, "暂停"), 2)
+        self.assertEqual(self.talk(None, "每箱12件", "确认口径"), 0)
+        plan = load(self.bundle / "verification_plan.json")
+        self.assertTrue(plan["lean_executed_during_build"])
+        self.assertTrue(plan["require_lean_at_check"])
+        report = check(self.bundle, EXAMPLES / "inventory/expected.json")
+        self.assertTrue(report["lean"]["accepted"])
+
     def test_retail_requires_distinct_difference_review(self):
         config = self.config("retail", "按订单核验净额")
         self.assertEqual(self.talk(config, "按退款发生月", "确认口径"), 2)

@@ -136,7 +136,7 @@ def _build(session, state):
               "dictionary": state["dictionary"], "history": state["history"], "evidence": state["evidence"],
               "input_digest": state["input_digest"], "plan_hash": sha256_obj(state["plan"])}
     result = build(Path(config["source"]), config["kind"], Path(config["sql"]), attempt,
-                   answer_path, config["selected"], intake=intake)
+                   answer_path, config["selected"], intake=intake, lean=config.get("lean", False))
     diff = load(attempt / "diff.json")
     if result["status"] == "NEEDS_REVIEW" and "review_digest" in diff:
         state["plan"] = load(attempt / "answers.template.json")
@@ -252,6 +252,7 @@ def run_chat(args):
         if args.data_action == "resume":
             return dialogue(args.session, client=client)
         config = {"goal": args.goal, "reviewer": args.reviewer, "model": args.model,
+                  "lean": args.lean,
                   "source": str((args.csv_dir or args.sqlite).resolve()),
                   "kind": "csv" if args.csv_dir else "sqlite", "selected": args.table,
                   "sql": str(args.legacy_sql.resolve()),

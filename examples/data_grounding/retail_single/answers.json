@@ -1,0 +1,90 @@
+{
+  "snapshot_id": "b1832ca4e88c495abbb5f4a0f5896e1f144564b95ff7ba8e8fbe5f0127c75d96",
+  "goal": "按订单核验已付款金额、成功退款与净额",
+  "scope": "完整合成快照，成功退款归原订单，取消订单不纳入，无额外税费或折扣。",
+  "reviewed_by": "synthetic fixture · one order",
+  "unit": "CNY_fen",
+  "legacy_input": "mapped",
+  "root": "orders",
+  "tables": {
+    "orders": {
+      "key": "order_code",
+      "rename": {
+        "order_code": "order_id",
+        "paid_fen": "paid_minor",
+        "pay_state": "status"
+      },
+      "where": {
+        "pay_state": [
+          "paid"
+        ]
+      },
+      "require": {
+        "pay_state": [
+          "paid",
+          "cancelled"
+        ],
+        "currency": [
+          "CNY"
+        ]
+      }
+    },
+    "lines": {
+      "key": "line_id",
+      "link": "order_ref",
+      "missing": "reject",
+      "rename": {
+        "line_total_yuan": "amount_minor"
+      },
+      "where": {},
+      "require": {}
+    },
+    "refunds": {
+      "key": "refund_id",
+      "link": "order_no",
+      "missing": "zero",
+      "rename": {
+        "refund_fen": "amount_minor",
+        "refund_state": "status"
+      },
+      "where": {
+        "refund_state": [
+          "succeeded"
+        ]
+      },
+      "require": {
+        "refund_state": [
+          "succeeded",
+          "pending"
+        ]
+      }
+    }
+  },
+  "measures": {
+    "gross_minor": {
+      "source": "lines.line_total_yuan",
+      "factor": 100,
+      "allow_negative": false
+    },
+    "refund_minor": {
+      "source": "refunds.refund_fen",
+      "factor": 1,
+      "allow_negative": false
+    }
+  },
+  "derived": {
+    "net_minor": [
+      "gross_minor",
+      "-",
+      "refund_minor"
+    ]
+  },
+  "reconcile": {
+    "gross_minor": {
+      "source": "orders.paid_fen",
+      "factor": 1,
+      "allow_negative": false
+    }
+  },
+  "difference_review": null
+}

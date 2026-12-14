@@ -91,7 +91,7 @@ def report(out, status, questions, diff, note, digest=None):
 
 
 def build(source: Path, kind: str, legacy_sql: Path, out: Path, answers: Path | None = None,
-          selected: list[str] | None = None, *, intake=None):
+          selected: list[str] | None = None, *, intake=None, lean=False):
     out.mkdir(parents=True, exist_ok=False)
     diff = {"status": "NOT_COMPUTED"}
     try:
@@ -171,7 +171,7 @@ def build(source: Path, kind: str, legacy_sql: Path, out: Path, answers: Path | 
                 "provenance": {"snapshot_id": sid, "decisions": "answers.json", "fields": "field_mapping.json"},
             })
             write_json(out / "controls.json", controls(ref))
-            final = contract(out, plan, result_key, ref, sid, intake)
+            final = contract(out, plan, result_key, ref, sid, intake, lean=lean)
             summary = report(out, "READY", [], diff, "已生成可执行的逐对象结果合同，参考值和评分器控制均已核对。",
                              final["contract_hash"])
             write_json(out / "evaluation_contract.json", final)
@@ -200,8 +200,17 @@ def add_command(sub):
     build_cmd = actions.add_parser("build", help="发现候选，提供已核对的口径后生成合同")
     _source_args(build_cmd)
     build_cmd.add_argument("--answers", type=Path, help="确认口径 JSON")
+    build_cmd.add_argument("--lean", action="store_true", help="生成 v2 合同，构建和验收均要求 Lean")
+    probe = actions.add_parser("probe", help="在 CSV 副本上寻找旧 SQL 碰巧答对的反例")
+    probe.add_argument("--bundle", required=True, type=Path)
+    probe.add_argument("--csv-dir", required=True, type=Path)
+    probe.add_argument("--legacy-sql", required=True, type=Path)
+    probe.add_argument("--out", required=True, type=Path, help="新建独立实验目录")
+    probe.add_argument("--limit", type=int, default=12, help="最多尝试的变体数，1–100")
+    probe.add_argument("--expect-hash", help="来自可信记录的合同摘要")
     chat = actions.add_parser("chat", help="由目标、数据和简短问答起草并核验合同")
     _source_args(chat)
+    chat.add_argument("--lean", action="store_true", help="确认后使用 Lean 严格合同，恢复会话时自动沿用")
     chat.add_argument("--goal", required=True, help="本次希望验收的业务结果")
     chat.add_argument("--dictionary", type=Path, help="可选数据字典，原表.列名到中文说明的 JSON 对象")
     chat.add_argument("--reviewer", default="local-chat", help="确认来源标签，默认 local-chat")
@@ -214,6 +223,7 @@ def add_command(sub):
     check_cmd.add_argument("--bundle", required=True, type=Path)
     check_cmd.add_argument("--candidate", required=True, type=Path)
     check_cmd.add_argument("--expect-hash", help="来自可信记录的合同摘要")
+    check_cmd.add_argument("--lean", action="store_true", help="为 v1 合同额外运行 Lean，v2 自动要求")
 
 
 def command(args):
@@ -221,14 +231,19 @@ def command(args):
         if args.data_action in ("chat", "resume"):
             from .chat import run_chat
             return run_chat(args)
-        if args.data_action == "build":
+        if args.data_action == "probe":
+            from .probe import probe
+            result = probe(args.bundle, args.csv_dir, args.legacy_sql, args.out, args.limit, args.expect_hash)
+            code = {"NO_COUNTEREXAMPLE": 0, "BASELINE_DIFFERS": 2, "COUNTEREXAMPLE": 2,
+                    "INCONCLUSIVE": 3}[result["status"]]
+        elif args.data_action == "build":
             result = build(args.csv_dir or args.sqlite, "csv" if args.csv_dir else "sqlite",
-                           args.legacy_sql, args.out, args.answers, args.table)
+                           args.legacy_sql, args.out, args.answers, args.table, lean=args.lean)
             code = {"READY": 0, "NEEDS_REVIEW": 2, "BLOCKED": 2, "ERROR": 1}[result["status"]]
         else:
-            result = check(args.bundle, args.candidate, args.expect_hash)
+            result = check(args.bundle, args.candidate, args.expect_hash, lean=args.lean)
             code = 0 if result["verdict"] == "PASS" else 2
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, csv.Error, sqlite3.Error, OverflowError) as exc:
         result, code = {"status": "ERROR", "reason": str(exc)}, 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return code
