@@ -45,6 +45,14 @@ theorem conservation (xs : List KeyAmount) :
       rw [ih]
       omega
 
+/-- A previously unseen zero row changes coverage without changing any total. -/
+theorem totals_do_not_determine_coverage (xs : List KeyAmount) (k : String)
+    (fresh : k ∉ xs.map KeyAmount.key) :
+    let ys := (⟨k, 0, 0⟩ : KeyAmount) :: xs
+    sumCur ys = sumCur xs ∧ sumPrev ys = sumPrev xs ∧ sumDelta ys = sumDelta xs ∧
+      k ∈ ys.map KeyAmount.key ∧ k ∉ xs.map KeyAmount.key := by
+  simp [sumCur, sumPrev, sumDelta, deltas, model, fresh]
+
 def growth (prev cur : Int) : Option (Int × Int) :=
   if prev = 0 then none else some (cur - prev, prev)
 

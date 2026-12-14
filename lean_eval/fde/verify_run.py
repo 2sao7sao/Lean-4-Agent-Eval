@@ -3,7 +3,7 @@
 边界：
 * 运行时检查用 bundle 中的 Python/SQL 参考 + PPTX 抽取（TCB）；
 * T3 来自 Domain/Sales.lean 的模型定理，不表示每次运行被 Lean 内核证明；
-* trace 完整性/产物哈希由 runner 与 verifier 双重校验。
+* runner 核对产物哈希，verifier 复核 trace 哈希，尚未对产物重新计算哈希。
 """
 from __future__ import annotations
 
@@ -69,8 +69,27 @@ def _receipt(req: dict[str, Any], passed: bool, contract_hash: str,
         tier="T2",
         contract_hash=contract_hash,
         evidence_ids=evidence,
-        checker_version="fde-verifier.v0.2",
+        checker_version="fde-verifier.v0.3",
         diagnostic=diagnostic,
+    )
+
+
+def _reference_analysis(expected: dict[str, Any]) -> dict[str, Any]:
+    """Use the input-derived reference for both JSON and slide checks."""
+    groups = {}
+    for key, cur in expected["by"].items():
+        delta = expected["delta"][key]
+        groups[key] = {"cur": cur, "prev": cur - delta, "delta": delta,
+                       "growth": expected["growth"][key]}
+    cur, prev = expected["total_cur"], expected["total_prev"]
+    return {"keys": groups, "totals": {"cur": cur, "prev": prev, "delta": cur - prev}}
+
+
+def _matches(actual: Any, expected: dict[str, Any]) -> bool:
+    # A missing field is different from explicit null. True is not one cent.
+    return isinstance(actual, dict) and all(
+        k in actual and type(actual[k]) is type(value) and actual[k] == value
+        for k, value in expected.items()
     )
 
 
@@ -95,32 +114,31 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
         and sha256_file(Path(run_dir) / "trace.jsonl") == run.get("trace", {}).get("sha256")
     )
     analysis = json.loads(analysis_path.read_text(encoding="utf-8")) if analysis_path.is_file() else {}
+    if not isinstance(analysis, dict):
+        analysis = {}
     pptx_facts = extract_pptx(pptx_path) if pptx_path.is_file() else {"slide_count": 0, "numbers": [], "all_text": ""}
-    pptx_check = verify_facts(analysis, pptx_facts) if analysis else {"ok": False, "missing_numbers": ["no analysis"]}
 
     ref = import_module(bundle / "SalesModel.py", "fde_verify_ref_" + contract_hash[:8])
-    expected = ref.evaluate(rows, task.get("cur"), task.get("prev"), task.get("dim")) if rows else {}
-    checks: dict[str, Any] = {}
-    key_ok = True
-    detail = []
-    for key, item in (analysis.get("keys") or {}).items():
-        cur = ref.by(rows, task.get("cur"), key, task.get("dim"))
-        prev = ref.by(rows, task.get("prev"), key, task.get("dim"))
-        exp_growth = ref.growth(rows, task.get("cur"), task.get("prev"), task.get("dim"), key)
-        ok = (item.get("cur") == cur and item.get("prev") == prev
-              and item.get("delta") == cur - prev and item.get("growth") == exp_growth)
-        key_ok = key_ok and ok
-        if not ok:
-            detail.append({"key": key, "actual": item}) 
-    totals = analysis.get("totals") or {}
-    totals_ok = (totals.get("cur") == expected.get("total_cur")
-                 and totals.get("prev") == expected.get("total_prev")
-                 and totals.get("delta") == expected.get("total_cur", 0) - expected.get("total_prev", 0))
-    conservation_ok = bool(analysis.get("conservation")) and totals_ok and key_ok
-    zero_base_ok = bool(analysis.get("zero_base")) and all(
-        (item.get("growth") is None) for key, item in (analysis.get("keys") or {}).items()
-        if item.get("prev") == 0
+    expected = _reference_analysis(ref.evaluate(rows, task.get("cur"), task.get("prev"), task.get("dim")))
+    pptx_check = verify_facts(expected, pptx_facts)
+    required = expected["keys"]
+    submitted = analysis.get("keys")
+    groups = submitted if isinstance(submitted, dict) else {}
+    key_issues = {
+        "missing_keys": sorted(required.keys() - groups.keys()),
+        "extra_keys": sorted(groups.keys() - required.keys()),
+        "invalid_keys": sorted(k for k in required.keys() & groups.keys()
+                               if not _matches(groups[k], required[k])),
+    }
+    key_ok = bool(required) and not any(key_issues.values())
+    totals_ok = bool(rows) and _matches(analysis.get("totals"), expected["totals"])
+    conservation_ok = analysis.get("conservation") is True and totals_ok and key_ok and (
+        sum(item["delta"] for item in groups.values()) == expected["totals"]["delta"]
     )
+    zero_base_ok = analysis.get("zero_base") is True and key_ok and all(
+        groups[k]["growth"] is None for k, item in required.items() if item["prev"] == 0
+    )
+    checks: dict[str, Any] = {}
     unit_ok = (analysis.get("unit") or {}) == {"currency": "CNY", "scale": 2}
     approval_idx = [i for i, e in enumerate(trace) if e.get("event") == "approval"]
     send_idx = [i for i, e in enumerate(trace) if e.get("event") == "external_send"]
@@ -142,10 +160,11 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
     receipts = []
     for req in contract.get("requirements") or []:
         rid = str(req.get("id"))
-        passed = bool(checks.get(rid, global_ok))
+        if rid not in checks:
+            continue  # evaluate_v2 returns unknown when a check has no receipt.
         diag = {"checks": checks, "missing_pptx_numbers": pptx_check.get("missing_numbers"),
-                "trace_complete": trace_complete}
-        receipts.append(_receipt(req, passed, contract_hash, evidence_base, diag))
+                "trace_complete": trace_complete, **key_issues}
+        receipts.append(_receipt(req, checks[rid], contract_hash, evidence_base, diag))
     result = evaluate_v2(contract_hash, contract.get("requirements") or [],
                          {r.check_id: r for r in receipts})
     model = _t3_evidence(contract, Path(repo_root))
@@ -158,7 +177,7 @@ def verify_run(contract_path: str | Path, run_dir: str | Path, bundle_dir: str |
         "artifact_checks": {"analysis_present": analysis_path.is_file(),
                             "pptx_present": pptx_path.is_file(),
                             "pptx_facts": pptx_check,
-                            "keys_ok": key_ok, "totals_ok": totals_ok,
+                            "keys_ok": key_ok, **key_issues, "totals_ok": totals_ok,
                             "conservation_ok": conservation_ok, "zero_base_ok": zero_base_ok,
                             "unit_ok": unit_ok, "approval_before_send": approval_ok},
         "receipts": [r.to_dict() for r in receipts],

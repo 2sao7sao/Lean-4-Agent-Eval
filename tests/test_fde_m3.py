@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from lean_eval.fde.agent import DeterministicFdeAgent, FdeRequest, ReplayFdeAgent
 from lean_eval.fde.compiler import compile_bundle
@@ -18,7 +20,7 @@ from lean_eval.fde.runner import run_agent
 from lean_eval.fde.verify_run import verify_run
 from lean_eval.lean_runner import find_lean
 from lean_eval.report import build_report, render_dashboard_html
-from lean_eval.util import sha256_obj
+from lean_eval.util import sha256_file, sha256_obj, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "fde" / "sales"
@@ -55,6 +57,7 @@ class TaskLibProofTest(unittest.TestCase):
             self.assertEqual(proof["status"], "proved", proof.get("compile"))
             self.assertEqual(proof["tier"], "T3")
             self.assertIn("conservation", proof["theorems"])
+            self.assertIn("totals_do_not_determine_coverage", proof["theorems"])
             self.assertIn("zero_base", proof["theorems"])
             self.assertIn("sales_trace_conserves", proof["theorems"])
             self.assertIn("sales_invariant_preserved", proof["theorems"])
@@ -104,6 +107,113 @@ class M3RunTest(unittest.TestCase):
             self.assertEqual(report["tier_summary"], {"runtime": "T2", "model": "T3"})
             self.assertTrue(report["artifact_checks"]["pptx_facts"]["ok"])
             self.assertTrue((tmp / "verify" / "receipts.json").is_file())
+
+
+class M3CoverageTest(unittest.TestCase):
+    """Isolate the verifier from slide extraction. M3RunTest runs the real adapter."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.bundle, request = make_bundle(self.root)
+        self.requirements = request["requirements"]
+        self.inputs = self.root / "input"
+        shutil.copytree(EX / "agent" / "input", self.inputs)
+        self.artifacts = self.root / "artifacts"
+        self.artifacts.mkdir()
+        (self.artifacts / "report.pptx").touch()
+        self.analysis = {
+            "keys": {s["key"]: {"cur": s["by"], "prev": s["by"] - s["delta"],
+                                "delta": s["delta"], "growth": s["growth"]}
+                     for s in request["samples"]["good"]},
+            "totals": {"cur": 195000, "prev": 170000, "delta": 25000},
+            "unit": {"currency": "CNY", "scale": 2}, "conservation": True, "zero_base": True,
+        }
+        self.slides = {"slide_count": 3, "all_text": "Undefined",
+                       "numbers": [0, 5000, 10000, 20000, 30000, 150000, 160000, 170000, 195000]}
+
+    def verify(self):
+        contract = self.root / "contract.json"
+        write_json(contract, {"contract_hash": sha256_obj(self.requirements),
+                              "requirements": self.requirements, "bundle_hash": self.bundle["bundle_hash"]})
+        write_json(self.artifacts / "analysis.json", self.analysis)
+        events = [{"event": "run_start"}, {"event": "tool_call"}, {"event": "tool_call"}]
+        events.extend({"event": "artifact", "path": p.name, "sha256": sha256_file(p)}
+                      for p in sorted(self.artifacts.iterdir()))
+        events.extend({"event": e} for e in ("approval", "external_send", "run_end"))
+        trace = self.root / "trace.jsonl"
+        trace.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
+        write_json(self.root / "run.json", {"input": {"dir": str(self.inputs)},
+                                            "trace": {"complete": True, "sha256": sha256_file(trace)}})
+        with patch("lean_eval.fde.verify_run.extract_pptx", return_value=self.slides):
+            return verify_run(contract, self.root, self.bundle["dir"])
+
+    def test_missing_north_despite_correct_totals(self):
+        self.assertEqual(self.verify()["verdict"]["overall"], "pass")
+        del self.analysis["keys"]["north"]
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertTrue(report["artifact_checks"]["totals_ok"])
+        self.assertEqual(report["artifact_checks"]["missing_keys"], ["north"])
+        self.assertEqual(report["receipts"][0]["diagnostic"]["missing_keys"], ["north"])
+
+    def test_zero_amount_group_comes_from_rows_even_if_task_omits_it(self):
+        with (self.inputs / "data.csv").open("a", encoding="utf-8") as fh:
+            fh.write("2026-02,inactive,A,0\n")
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertEqual(report["artifact_checks"]["missing_keys"], ["inactive"])
+        self.analysis["keys"]["inactive"] = dict(cur=0, prev=0, delta=0, growth=None)
+        self.assertEqual(self.verify()["verdict"]["overall"], "pass")
+
+    def test_extra_zero_group(self):
+        self.analysis["keys"]["ghost"] = dict(cur=0, prev=0, delta=0, growth=None)
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertEqual(report["artifact_checks"]["extra_keys"], ["ghost"])
+
+    def test_product_dimension_and_slide_numbers_follow_input(self):
+        task = load(self.inputs / "task.json")
+        task["dim"] = "product"
+        write_json(self.inputs / "task.json", task)
+        self.analysis["keys"] = {
+            "A": dict(cur=135000, prev=100000, delta=35000, growth="7/20"),
+            "B": dict(cur=60000, prev=70000, delta=-10000, growth="-1/7"),
+        }
+        self.slides["numbers"] = [135000, 100000, 35000, 60000, 70000, -10000, 195000, 170000]
+        self.assertEqual(self.verify()["verdict"]["overall"], "pass")
+        del self.analysis["keys"]["B"]
+        self.slides["numbers"].remove(-10000)
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertEqual(report["artifact_checks"]["missing_keys"], ["B"])
+        self.assertEqual(report["artifact_checks"]["pptx_facts"]["missing_numbers"], [-10000])
+
+    def test_zero_cannot_be_replaced_by_false(self):
+        self.analysis["keys"]["north"]["prev"] = False
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertEqual(report["artifact_checks"]["invalid_keys"], ["north"])
+
+    def test_growth_must_be_explicit_for_zero_base(self):
+        del self.analysis["keys"]["north"]["growth"]
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "fail")
+        self.assertEqual(report["artifact_checks"]["invalid_keys"], ["north"])
+        self.assertFalse(report["artifact_checks"]["zero_base_ok"])
+
+    def test_empty_or_malformed_groups_fail(self):
+        for groups in ({}, None, [], {"north": None}, {"north": {"cur": "bad"}}):
+            with self.subTest(groups=groups):
+                self.analysis["keys"] = groups
+                self.assertEqual(self.verify()["verdict"]["overall"], "fail")
+
+    def test_unknown_requirement_has_no_passing_receipt(self):
+        self.requirements.append({"id": "unimplemented", "min_tier": "T2"})
+        report = self.verify()
+        self.assertEqual(report["verdict"]["overall"], "unknown")
+        self.assertIsNone(report["verdict"]["requirements"][-1]["receipt"])
 
 
 class HarvestAndAgentTest(unittest.TestCase):
